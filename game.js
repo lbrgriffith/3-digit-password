@@ -1,414 +1,243 @@
-function checkPassword() {
-  updateGameGuessState(); // Update the guess values
-  if (lastGuess.length === 3) {
-    processGuess(lastGuess, false);
-  }
-  clearDropzones(); // Clear the dropzones for the next guess
-}
+// UI for Puzzle Padlock. The rules live in logic.js (window.PadlockLogic).
+(function () {
+  "use strict";
 
-function updateGameGuessState() {
-  lastGuess = [];
-  for (let i = 1; i <= 3; i++) {
-    let dropzone = document.getElementById(`dropzone${i}`);
-    let number = dropzone.textContent;
-    lastGuess.push(number ? parseInt(number, 10) : null);
-  }
+  const { MAX_ATTEMPTS, START_SCORE, PENALTY, generateCode, scoreGuess } =
+    window.PadlockLogic;
 
-  // Update guess button state based on the filled dropzones
-  document.getElementById("guessButton").disabled = !lastGuess.every(
-    (num) => num !== null
-  );
-}
+  const CONFETTI_MS = 5000;
 
-class ConfettiPiece {
-  constructor(x, y) {
-    this.x = x;
-    this.y = y;
-    this.size = (Math.random() * 0.5 + 0.75) * 15;
-    this.gravity = Math.random() * 0.01 + 0.01;
-    this.rotation = Math.PI * 2 * Math.random();
-    this.rotationSpeed = Math.PI * 2 * Math.random() * 0.001;
-    this.color = `rgba(${Math.floor(Math.random() * 256)}, ${Math.floor(
-      Math.random() * 256
-    )}, ${Math.floor(Math.random() * 256)}, 1)`;
-    this.velocityX = Math.random() * 2 - 1; // Horizontal movement
-    this.velocityY = Math.random() * -3 - 1; // Initial upward movement
-  }
+  let code, attempts, score, history, hintUsed, gameOver;
+  let stopConfetti = null;
 
-  update() {
-    this.x += this.velocityX;
-    this.y += this.velocityY;
-    this.velocityY += this.gravity; // Gravity applied
-    this.rotation += this.rotationSpeed;
-  }
+  const $ = (id) => document.getElementById(id);
+  const zones = () => Array.from(document.querySelectorAll(".dropzone"));
 
-  draw(ctx) {
-    ctx.save();
-    ctx.fillStyle = this.color;
-    ctx.translate(this.x + this.size / 2, this.y + this.size / 2);
-    ctx.rotate(this.rotation);
-    ctx.fillRect(-this.size / 2, -this.size / 2, this.size, this.size);
-    ctx.restore();
-  }
-}
+  // ---- Game flow ----
 
-class ConfettiCannon {
-  constructor(canvas) {
-    this.canvas = canvas;
-    this.ctx = canvas.getContext("2d");
-    this.confettiPieces = [];
-  }
+  function newGame() {
+    code = generateCode();
+    attempts = 0;
+    score = START_SCORE;
+    history = [];
+    hintUsed = false;
+    gameOver = false;
 
-  start() {
-    this.canvas.width = window.innerWidth;
-    this.canvas.height = window.innerHeight;
-    for (let i = 0; i < 100; i++) {
-      this.confettiPieces.push(
-        new ConfettiPiece(
-          Math.random() * this.canvas.width,
-          Math.random() * this.canvas.height
-        )
-      );
-    }
-    this.update();
-  }
-
-  update() {
-    this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-    this.confettiPieces.forEach((piece) => {
-      piece.update();
-      piece.draw(this.ctx);
+    if (stopConfetti) stopConfetti();
+    zones().forEach((zone) => {
+      zone.textContent = "";
+      zone.classList.remove("filled", "disabled");
     });
-
-    requestAnimationFrame(this.update.bind(this));
-  }
-}
-
-function startConfetti() {
-  const canvas = document.createElement("canvas");
-  canvas.style.position = "fixed";
-  canvas.style.top = "0";
-  canvas.style.left = "0";
-  canvas.style.width = "100%";
-  canvas.style.height = "100%";
-  canvas.style.pointerEvents = "none";
-  canvas.style.zIndex = "9999";
-  document.body.appendChild(canvas);
-  const confetti = new ConfettiCannon(canvas);
-  confetti.start();
-}
-
-let password = Array.from(
-  String(Math.floor(Math.random() * 900 + 100)),
-  Number
-);
-let attempts = 0;
-let score = 100; // Starting score as an integer
-let history = [];
-let hintUsed = false;
-let lastGuess = [];
-
-function clearInputs() {
-  // Clear inputs and reset focus
-  for (let i = 1; i <= 3; i++) {
-    let input = document.getElementById("guess" + i);
-    input.value = "";
-    input.disabled = false; // Re-enable in case it was disabled
-  }
-  document.getElementById("guess1").focus(); // Reset focus to the first input
-}
-
-// ... rest of your game logic ...
-
-function processGuess(guess, isHint) {
-  guess = guess.map(Number); // Convert guess array elements to numbers
-  let correctWellPlaced = 0;
-  let correctButWrongPlace = 0;
-  let tempPassword = [...password]; // Copy of password for manipulation
-
-  // First pass: Check for correct and well-placed numbers
-  for (let i = 0; i < guess.length; i++) {
-    if (guess[i] === tempPassword[i]) {
-      correctWellPlaced++;
-      tempPassword[i] = null; // Mark this number as counted
-    }
+    $("winningMessage").textContent = "";
+    $("playAgainButton").hidden = true;
+    $("hintButton").disabled = false;
+    $("giveUpButton").disabled = false;
+    render();
   }
 
-  // Second pass: Check for correct but wrongly placed numbers
-  for (let i = 0; i < guess.length; i++) {
-    let indexOfNumInPassword = tempPassword.indexOf(guess[i]);
-    if (guess[i] !== password[i] && indexOfNumInPassword !== -1) {
-      correctButWrongPlace++;
-      tempPassword[indexOfNumInPassword] = null; // Mark this number as counted
-    }
-  }
+  function submitGuess() {
+    if (gameOver) return;
+    const guess = zones().map((zone) => zone.textContent);
+    if (guess.some((digit) => digit === "")) return;
 
-  let feedback = `${correctWellPlaced} correct, well placed | ${correctButWrongPlace} correct, wrongly placed`;
-  updateHistory(guess.join(""), feedback, isHint);
+    const result = scoreGuess(code, guess.map(Number));
+    history.unshift({ guess: guess.join(""), ...result });
 
-  if (correctWellPlaced === 3) {
-    let winningMessageElement = document.getElementById("winningMessage");
-    if (winningMessageElement) {
-      winningMessageElement.innerText =
-        "Congratulations! You guessed it right.";
-    } else {
-      console.error("winningMessage element not found");
-    }
-    displayWinningNumber();
-    startConfetti();
-    disableInputs();
-  } else {
-    if (!isHint) {
-      attempts++;
-      document.getElementById("attemptsNumber").innerText = 10 - attempts;
-      score -= 10;
-      document.getElementById("score").innerText = "Score: " + score;
+    if (result.wellPlaced === code.length) {
+      endGame("Congratulations! You guessed it right.");
+      stopConfetti = startConfetti();
+      return;
     }
 
-    if (score <= 0 || attempts >= 10) {
-      let gameOverMessageElement = document.getElementById("winningMessage");
-      if (gameOverMessageElement) {
-        gameOverMessageElement.innerText =
-          "Game over. The correct number was " + password.join("");
-      }
-      revealPassword();
-      disableInputs();
+    attempts++;
+    score = Math.max(0, score - PENALTY);
+    if (score <= 0 || attempts >= MAX_ATTEMPTS) {
+      endGame("Game over. The correct number was " + code.join(""));
+      return;
     }
+
+    clearZones();
+    render();
   }
 
-  hintUsed = false;
-}
-
-function disableInputs() {
-  const guessButton = document.getElementById("guessButton");
-  const hintButton = document.getElementById("hintButton");
-
-  if (guessButton) {
-    guessButton.disabled = true;
-  } else {
-    console.log("Guess button not found");
-  }
-
-  if (hintButton) {
-    hintButton.disabled = true;
-  } else {
-    console.log("Hint button not found");
-  }
-}
-
-function clearZone(event) {
-  event.target.textContent = ""; // Clear the content of the dropzone
-  updateGameGuessState();
-}
-
-function disableInputs() {
-  document.querySelectorAll(".dropzone").forEach((zone) => {
-    zone.removeAttribute("draggable");
-    zone.removeEventListener("click", clearZone);
-  });
-  document.getElementById("guessButton").disabled = true;
-  document.getElementById("hintButton").disabled = true;
-}
-
-function clearZone(event) {
-  event.target.textContent = ""; // Clear the content of the dropzone
-  updateGameGuessState();
-}
-
-function disableInputs() {
-  for (let i = 1; i <= 3; i++) {
-    document.getElementById("guess" + i).disabled = true;
-  }
-  document.getElementById("guessButton").disabled = true;
-  document.getElementById("hintButton").disabled = true;
-}
-
-function disableInputs() {
-  document.getElementById("guessButton").disabled = true;
-  document.getElementById("hintButton").disabled = true;
-}
-
-function giveUp() {
-  // Reveal the correct password
-  revealPassword();
-
-  // Calculate the remaining attempts and deduct from score
-  let remainingAttempts = 10 - attempts;
-  score -= remainingAttempts * 10; // Assuming each wrong guess costs 10 points
-
-  // Update the score display
-  document.getElementById("score").innerText = "Score: " + score;
-
-  // Disable further inputs and buttons
-  disableInputs();
-
-  // Update the game over message
-  document.getElementById("winningMessage").innerText =
-      "Game over. The correct number was " + password.join("");
-}
-
-
-function useHint() {
-  if (score > 0 && !hintUsed) {
+  function useHint() {
+    if (gameOver || hintUsed || score <= 0) return;
     hintUsed = true;
-    score -= 10; // Deduct points for using a hint
-    document.getElementById("score").innerText = "Score: " + score;
+    score = Math.max(0, score - PENALTY);
 
-    // Reveal and lock the first digit of the password
-    let firstDropzone = document.getElementById("dropzone1");
-    firstDropzone.textContent = password[0];
-    firstDropzone.classList.add("disabled"); // Lock this dropzone
+    // Reveal the first digit and lock it in place for the rest of the game.
+    const first = zones()[0];
+    first.textContent = code[0];
+    first.classList.add("filled", "disabled");
 
-    document.getElementById("hintButton").disabled = true; // Disable further use of hint
-  }
-}
-
-function displayWinningNumber() {
-  for (let i = 0; i < password.length; i++) {
-    let dropzone = document.getElementById(`dropzone${i + 1}`);
-    dropzone.textContent = password[i];
-    dropzone.classList.add("disabled"); // Optionally disable further interaction
-  }
-}
-
-function clearInputs() {
-  for (let i = 1; i <= 3; i++) {
-    let input = document.getElementById("guess" + i);
-    if (!input.disabled) {
-      input.value = "";
-    }
-  }
-  document.getElementById("guess1").focus();
-  updateGuessButtonState();
-}
-
-function updateHistory(guess, feedback, isHint) {
-  let hintMessage = isHint ? "Hint used" : "";
-  history.unshift({ guess: guess, feedback: feedback, hint: hintMessage }); // Add new guess to the start of the array
-
-  let historyElement = document.getElementById("history");
-  historyElement.innerHTML =
-    "<h4>Guess History:</h4>" +
-    history
-      .map(
-        (h) =>
-          `<p><strong>${h.guess}</strong> - ${h.feedback} ${
-            h.hint ? " (" + h.hint + ")" : ""
-          }</p>`
-      )
-      .join("");
-}
-
-function revealPassword() {
-  const correctPasswordElement = document.getElementById("correctPassword");
-  correctPasswordElement.value = password.join(""); // or innerText/innerHTML, depending on the element
-}
-
-function clearDropzones() {
-  document.querySelectorAll('.dropzone').forEach(dropzone => {
-      if (!dropzone.classList.contains('disabled')) {
-          dropzone.textContent = ''; // Clear content
-          dropzone.classList.remove('filled'); // Remove filled class if present
-      }
-  });
-  // Reset lastGuess array for a new guess
-  lastGuess = [];
-  updateGameGuessState(); // Re-evaluate the state of the guess button
-}
-
-
-function updateGuessButtonState() {
-  let allFilled = Array.from(document.querySelectorAll(".guess-input")).every(
-    (input) => input.value.length === 1
-  );
-  document.getElementById("guessButton").disabled = !allFilled;
-}
-
-document.addEventListener("DOMContentLoaded", function () {
-  // Attach the event listener to the guess button within the DOMContentLoaded scope
-  var guessButton = document.getElementById("guessButton");
-  if (guessButton) {
-    guessButton.addEventListener("click", checkPassword);
+    $("hintButton").disabled = true;
+    render();
   }
 
-  // Automatically focus the next input field and enable the guess button after a digit is entered
-  document.querySelectorAll(".guess-input").forEach((input) => {
-    input.addEventListener("input", function () {
-      if (this.value.length === 1) {
-        let nextInput = this.nextElementSibling;
-        if (nextInput && nextInput.classList.contains("guess-input")) {
-          nextInput.focus();
-        }
-      }
-      updateGuessButtonState();
+  function giveUp() {
+    if (gameOver) return;
+    score = 0;
+    endGame("Game over. The correct number was " + code.join(""));
+  }
+
+  function endGame(message) {
+    gameOver = true;
+    zones().forEach((zone, i) => {
+      zone.textContent = code[i];
+      zone.classList.add("filled", "disabled");
     });
-  });
-
-  // Function to handle keypress event on input fields
-  function handleKeyPress(event) {
-    if (event.key === "Enter") {
-      checkPassword();
-    }
+    $("winningMessage").textContent = message;
+    $("hintButton").disabled = true;
+    $("giveUpButton").disabled = true;
+    $("playAgainButton").hidden = false;
+    render();
   }
 
-  // Ensure Hammer.js is loaded
-  if (typeof Hammer === "undefined") {
-    console.error("Hammer.js is not loaded");
-  } else {
-    // Initialize Hammer.js on the draggable elements
-    document.querySelectorAll(".draggable").forEach((elem) => {
-      const hammer = new Hammer.Manager(elem);
-      hammer.add(
-        new Hammer.Pan({ direction: Hammer.DIRECTION_ALL, threshold: 10 })
-      );
+  // ---- Dropzones ----
 
-      let originalRect;
+  function fillZone(zone, digit) {
+    if (gameOver || zone.classList.contains("filled")) return;
+    zone.textContent = digit;
+    zone.classList.add("filled");
+    render();
+  }
 
-      hammer.on("panstart", function (ev) {
-        originalRect = elem.getBoundingClientRect();
-      });
+  // Clicking a filled slot empties it (a hint-locked slot ignores clicks).
+  function clearZone(zone) {
+    if (gameOver || zone.classList.contains("disabled")) return;
+    zone.textContent = "";
+    zone.classList.remove("filled");
+    render();
+  }
 
-      hammer.on("pan", function (ev) {
-        const posX = originalRect.left + ev.deltaX;
-        const posY = originalRect.top + ev.deltaY;
-
-        elem.style.left = `${posX}px`;
-        elem.style.top = `${posY}px`;
-      });
-
-      hammer.on("panend", function (ev) {
-        const dropZone = document.elementFromPoint(ev.center.x, ev.center.y);
-        if (dropZone && dropZone.classList.contains("dropzone")) {
-          // Check if the dropzone is already filled
-          if (!dropZone.classList.contains("filled")) {
-            dropZone.textContent = elem.textContent;
-            dropZone.classList.add("filled");
-          }
-        }
-
-        // Reset position of draggable element
-        elem.style.left = `${originalRect.left}px`;
-        elem.style.top = `${originalRect.top}px`;
-
-        checkAllDropzonesFilled();
-      });
+  function clearZones() {
+    zones().forEach((zone) => {
+      if (zone.classList.contains("disabled")) return;
+      zone.textContent = "";
+      zone.classList.remove("filled");
     });
   }
 
-  function checkAllDropzonesFilled() {
-    const allFilled = Array.from(document.querySelectorAll(".dropzone")).every(
-      (dz) => dz.textContent.trim() || dz.classList.contains("filled")
+  // ---- Rendering ----
+
+  function render() {
+    $("score").textContent = "Score: " + score;
+    $("attemptsNumber").textContent = MAX_ATTEMPTS - attempts;
+    $("guessButton").disabled =
+      gameOver || zones().some((zone) => zone.textContent === "");
+
+    const list = $("history");
+    list.replaceChildren(
+      ...history.map((entry) => {
+        const row = document.createElement("p");
+        const guess = document.createElement("strong");
+        guess.textContent = entry.guess;
+        row.append(
+          guess,
+          ` - ${entry.wellPlaced} correct, well placed | ${entry.misplaced} correct, wrongly placed`
+        );
+        return row;
+      })
     );
-    document.getElementById("guessButton").disabled = !allFilled;
   }
 
-  function checkAllFilled() {
-    // Check if all dropzones are filled
-    const allFilled =
-      document.querySelectorAll(".dropzone.filled").length ===
-      document.querySelectorAll(".dropzone").length;
-    document.getElementById("guessButton").disabled = !allFilled;
-  }
-});
+  // ---- Dragging digits (Hammer.js pan) ----
 
-// Attach event listener to the button
+  function setUpDragging() {
+    if (typeof Hammer === "undefined") {
+      console.error("Hammer.js is not loaded");
+      return;
+    }
+    document.querySelectorAll(".draggable").forEach((tile) => {
+      const hammer = new Hammer.Manager(tile);
+      hammer.add(new Hammer.Pan({ direction: Hammer.DIRECTION_ALL, threshold: 10 }));
+
+      hammer.on("pan", (ev) => {
+        tile.classList.add("dragging");
+        tile.style.transform = `translate(${ev.deltaX}px, ${ev.deltaY}px)`;
+      });
+
+      hammer.on("panend pancancel", (ev) => {
+        // Move the tile out of the way first so elementFromPoint sees what is under it.
+        tile.classList.remove("dragging");
+        tile.style.transform = "";
+        if (ev.type !== "panend") return;
+        const target = document.elementFromPoint(ev.center.x, ev.center.y);
+        if (target && target.classList.contains("dropzone")) {
+          fillZone(target, tile.dataset.number);
+        }
+      });
+    });
+  }
+
+  // ---- Confetti ----
+
+  // Starts a burst that removes itself after CONFETTI_MS. Returns a function
+  // that stops it early.
+  function startConfetti() {
+    const canvas = document.createElement("canvas");
+    canvas.className = "confetti";
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+    document.body.appendChild(canvas);
+    const ctx = canvas.getContext("2d");
+
+    const pieces = Array.from({ length: 100 }, () => ({
+      x: Math.random() * canvas.width,
+      y: Math.random() * canvas.height,
+      size: (Math.random() * 0.5 + 0.75) * 15,
+      gravity: Math.random() * 0.01 + 0.01,
+      rotation: Math.PI * 2 * Math.random(),
+      rotationSpeed: Math.PI * 2 * Math.random() * 0.001,
+      color: `rgb(${[0, 0, 0].map(() => Math.floor(Math.random() * 256)).join(", ")})`,
+      velocityX: Math.random() * 2 - 1,
+      velocityY: Math.random() * -3 - 1,
+    }));
+
+    let frame;
+    const stop = () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(timer);
+      canvas.remove();
+      if (stopConfetti === stop) stopConfetti = null;
+    };
+    const timer = setTimeout(stop, CONFETTI_MS);
+
+    (function draw() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      pieces.forEach((p) => {
+        p.x += p.velocityX;
+        p.y += p.velocityY;
+        p.velocityY += p.gravity;
+        p.rotation += p.rotationSpeed;
+        ctx.save();
+        ctx.fillStyle = p.color;
+        ctx.translate(p.x + p.size / 2, p.y + p.size / 2);
+        ctx.rotate(p.rotation);
+        ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size);
+        ctx.restore();
+      });
+      frame = requestAnimationFrame(draw);
+    })();
+
+    return stop;
+  }
+
+  // ---- Wiring ----
+
+  document.addEventListener("DOMContentLoaded", () => {
+    $("guessButton").addEventListener("click", submitGuess);
+    $("hintButton").addEventListener("click", useHint);
+    $("giveUpButton").addEventListener("click", giveUp);
+    $("playAgainButton").addEventListener("click", newGame);
+    zones().forEach((zone) =>
+      zone.addEventListener("click", () => clearZone(zone))
+    );
+
+    const instructions = new bootstrap.Modal($("instructionsModal"));
+    $("instructionButton").addEventListener("click", () => instructions.show());
+
+    setUpDragging();
+    newGame();
+  });
+})();
