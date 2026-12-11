@@ -1,52 +1,156 @@
-// Pure game rules: no DOM access. Loaded as a classic script in the browser
-// (so the game still runs from file://) and with require() in the tests.
+// Pure game rules: no DOM access and no storage. Loaded as a classic script
+// in the browser (so the game still runs from file://) and with require() in
+// the tests.
 (function (root) {
   "use strict";
 
-  const CODE_LENGTH = 3;
+  const CODE_LENGTH = 3; // the daily lock; practice games can be longer
   const MAX_ATTEMPTS = 10;
-  const START_SCORE = 100;
-  const PENALTY = 10; // cost of a wrong guess, and of the hint
+  const DAY_MS = 24 * 60 * 60 * 1000;
+  const FIRST_DAY = Date.UTC(2026, 11, 11); // lock #1 is 11 December 2026
+
+  // ---- Codes and guesses ----
 
   // Each digit is drawn independently from 0 to 9; repeats are allowed.
-  function generateCode(random = Math.random) {
-    return Array.from({ length: CODE_LENGTH }, () => Math.floor(random() * 10));
+  function generateCode(random = Math.random, length = CODE_LENGTH) {
+    return Array.from({ length }, () => Math.floor(random() * 10));
   }
 
-  // Compares a guess with the code. A digit counts at most once: exact
-  // position matches are taken first, then right-digit-wrong-place matches
-  // are taken from whatever code digits remain.
-  function scoreGuess(code, guess) {
+  // Marks each guess digit as "hit" (right digit, right place), "near"
+  // (right digit, wrong place) or "miss". A code digit is used at most once:
+  // hits are taken first, then nears from whatever code digits remain.
+  function markGuess(code, guess) {
     const remaining = [...code];
-    let wellPlaced = 0;
-    let misplaced = 0;
-
-    guess.forEach((digit, i) => {
-      if (digit === code[i]) {
-        wellPlaced++;
-        remaining[i] = null;
-      }
+    const marks = guess.map((digit, i) => {
+      if (digit !== code[i]) return "miss";
+      remaining[i] = null;
+      return "hit";
     });
 
     guess.forEach((digit, i) => {
-      if (digit === code[i]) return;
+      if (marks[i] === "hit") return;
       const index = remaining.indexOf(digit);
       if (index !== -1) {
-        misplaced++;
+        marks[i] = "near";
         remaining[index] = null;
       }
     });
 
-    return { wellPlaced, misplaced };
+    return marks;
+  }
+
+  // The same result as counts, for hard mode.
+  function scoreGuess(code, guess) {
+    const marks = markGuess(code, guess);
+    return {
+      wellPlaced: marks.filter((m) => m === "hit").length,
+      misplaced: marks.filter((m) => m === "near").length,
+    };
+  }
+
+  // ---- The daily lock ----
+
+  // Counts calendar days in the player's own time zone, so the lock changes
+  // at their midnight. 11 December 2026 is day 1.
+  function dayNumber(date = new Date()) {
+    const local = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
+    return Math.round((local - FIRST_DAY) / DAY_MS) + 1;
+  }
+
+  function msUntilNextDay(date = new Date()) {
+    const next = new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1);
+    return next - date;
+  }
+
+  // A small deterministic generator (mulberry32), so one day number always
+  // gives the same code on every device.
+  function seededRandom(seed) {
+    let a = seed >>> 0;
+    return () => {
+      a = (a + 0x6d2b79f5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function dailyCode(day) {
+    // Scramble the day first: neighbouring seeds would give related codes.
+    return generateCode(seededRandom(Math.imul(day, 0x9e3779b1) ^ 0x5f3759df));
+  }
+
+  // ---- Stats for the daily lock ----
+
+  function emptyStats() {
+    return {
+      played: 0,
+      wins: 0,
+      streak: 0,
+      bestStreak: 0,
+      lastWonDay: null,
+      lastPlayedDay: null,
+      distribution: Array(MAX_ATTEMPTS).fill(0), // wins by attempts used, 1 to 10
+    };
+  }
+
+  // Returns new stats with one finished daily game added. A day is only
+  // counted once.
+  function recordResult(stats, { day, won, attempts }) {
+    if (stats.lastPlayedDay === day) return stats;
+    const next = { ...stats, distribution: [...stats.distribution] };
+    next.played++;
+    next.lastPlayedDay = day;
+    if (won) {
+      next.wins++;
+      next.streak = stats.lastWonDay === day - 1 ? stats.streak + 1 : 1;
+      next.bestStreak = Math.max(next.bestStreak, next.streak);
+      next.lastWonDay = day;
+      next.distribution[attempts - 1]++;
+    } else {
+      next.streak = 0;
+    }
+    return next;
+  }
+
+  // A streak survives until a day is missed, so it still counts today if the
+  // last win was yesterday.
+  function currentStreak(stats, day) {
+    return stats.lastWonDay !== null && stats.lastWonDay >= day - 1 ? stats.streak : 0;
+  }
+
+  // ---- Sharing ----
+
+  const SHARE_MARKS = { hit: "🟩", near: "🟨", miss: "⬛" };
+
+  // A spoiler-free summary: colours only, no digits. Each row is an array of
+  // marks, or the string "hint". Rows are in the order they were played.
+  function shareText({ day, rows, won, hard }) {
+    const result = won ? rows.length : "X";
+    const lines = rows.map((row) =>
+      row === "hint" ? "💡" : row.map((mark) => SHARE_MARKS[mark]).join("")
+    );
+    return [`Puzzle Padlock #${day} ${result}/${MAX_ATTEMPTS}${hard ? " hard" : ""}`, ...lines].join("\n");
+  }
+
+  function formatTime(ms) {
+    const seconds = Math.floor(ms / 1000);
+    return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
   }
 
   const api = {
     CODE_LENGTH,
     MAX_ATTEMPTS,
-    START_SCORE,
-    PENALTY,
     generateCode,
+    markGuess,
     scoreGuess,
+    dayNumber,
+    msUntilNextDay,
+    dailyCode,
+    emptyStats,
+    recordResult,
+    currentStreak,
+    shareText,
+    formatTime,
   };
 
   if (typeof module === "object" && module.exports) {

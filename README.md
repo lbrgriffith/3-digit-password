@@ -2,7 +2,7 @@
 
 <img src="./ppad.png" alt="Puzzle Padlock" width="175" style="height: auto;" />
 
-Puzzle Padlock is a small browser game: crack a randomly generated 3-digit code in 10 attempts or fewer. After each guess the game tells you how many digits are correct and in the right place, and how many are correct but in the wrong place.
+Puzzle Padlock is a small browser game: crack a combination lock in 10 guesses or fewer. There is one daily lock, the same for everyone, and unlimited practice locks.
 
 ## Play
 
@@ -11,20 +11,42 @@ git clone https://github.com/lbrgriffith/3-digit-password.git
 cd 3-digit-password
 ```
 
-Then open `index.html` in a browser. There is nothing to install or build. The page loads Bootstrap and Hammer.js from a CDN, so it needs an internet connection.
+Then open `index.html` in a browser. There is nothing to install or build. It has no dependencies. The page loads two fonts from Google Fonts and falls back to system fonts when offline.
 
 ## How to play
 
-- Drag a number from the number pad onto each of the three slots. Click a filled slot to empty it.
-- Press **UNLOCK** to submit the guess. The result appears in the history, newest first.
+- Tap the number pad, or type digits on your keyboard, to fill the dials.
+- Tap a dial to clear it, or press **Delete** (Backspace) to remove the last digit.
+- Press **Unlock** (Enter) to submit the guess. The result appears under Guesses, newest first.
 - Each digit is 0 to 9, and a digit can appear more than once.
-- **Hint** reveals the first digit and locks it in place. It can be used once per game.
-- **Quit** ends the game and shows the code.
-- **Play again** starts a new game with a new code.
 
-## Scoring
+Each digit of a guess is marked:
 
-You start with 100 points. Each wrong guess costs 10 points, and so does the hint. Quitting sets the score to 0. The game ends when you crack the code, use all 10 attempts, or reach 0 points, so using the hint leaves you 9 guesses.
+| Mark | Meaning |
+| --- | --- |
+| Solid green | Right digit, right place |
+| Amber ring | Right digit, wrong place |
+| Dimmed | Not in the code |
+
+**Hard mode** hides the marks and only tells you how many digits are in place and how many are elsewhere. On the daily lock it is fixed once you make your first guess.
+
+**Hint** reveals the first digit and locks it in place, once per game. It uses one of your 10 guesses.
+
+## Daily and practice
+
+- **Daily**: one 3-digit code a day, the same for everyone, changing at your local midnight. You get one go. Progress is saved, so closing the page does not reset it.
+- **Practice**: as many locks as you like, with 3, 4 or 5 digits. Practice games are not counted in your stats.
+
+When you finish the daily lock, **Copy result** puts a summary on your clipboard that shows the colours of each guess but not the digits:
+
+```
+Puzzle Padlock #12 3/10
+⬛🟨⬛
+💡
+🟩🟩🟩
+```
+
+**Stats** shows games played, how often you unlocked, your current and best streak of daily wins, and how many guesses your wins took. Stats and progress are stored in your browser only; clearing site data resets them.
 
 ## Development
 
