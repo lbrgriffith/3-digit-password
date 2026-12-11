@@ -13,6 +13,10 @@ const {
   currentStreak,
   shareText,
   formatTime,
+  VAULT_LENGTHS,
+  weekNumber,
+  vaultCodes,
+  vaultShareText,
 } = require("../logic.js");
 
 test("generateCode returns three digits from 0 to 9", () => {
@@ -181,4 +185,43 @@ test("formatTime shows minutes and seconds", () => {
   assert.equal(formatTime(59999), "0:59");
   assert.equal(formatTime(61000), "1:01");
   assert.equal(formatTime(3725000), "62:05");
+});
+
+test("weekNumber changes on Monday", () => {
+  assert.equal(weekNumber(new Date(2026, 11, 11, 12)), 1); // Friday
+  assert.equal(weekNumber(new Date(2026, 11, 13, 23, 59)), 1); // Sunday
+  assert.equal(weekNumber(new Date(2026, 11, 14, 0, 0)), 2); // Monday
+  assert.equal(weekNumber(new Date(2026, 11, 20, 12)), 2);
+  assert.equal(weekNumber(new Date(2026, 11, 21, 12)), 3);
+});
+
+test("vaultCodes gives the same three locks all week, 3 to 5 digits", () => {
+  assert.deepEqual(VAULT_LENGTHS, [3, 4, 5]);
+  for (let week = 1; week <= 60; week++) {
+    const codes = vaultCodes(week);
+    assert.deepEqual(codes, vaultCodes(week));
+    assert.deepEqual(codes.map((code) => code.length), [3, 4, 5]);
+    codes.flat().forEach((d) => assert.ok(Number.isInteger(d) && d >= 0 && d <= 9));
+  }
+});
+
+test("vaultCodes differ between weeks", () => {
+  const seen = new Set(Array.from({ length: 60 }, (_, i) => vaultCodes(i + 1).map((c) => c.join("")).join("-")));
+  assert.equal(seen.size, 60);
+});
+
+test("vaultShareText shows each lock without digits from the codes", () => {
+  assert.equal(
+    vaultShareText({ week: 2, locks: [{ won: true, attempts: 4 }, { won: true, attempts: 7 }, { won: true, attempts: 10 }] }),
+    "Puzzle Padlock vault #2 3/3 locks\n🔓 4/10\n🔓 7/10\n🔓 10/10"
+  );
+  assert.equal(
+    vaultShareText({ week: 2, locks: [{ won: true, attempts: 4 }, { won: false, lost: true, attempts: 10 }, { won: false, attempts: 0 }] }),
+    "Puzzle Padlock vault #2 1/3 locks\n🔓 4/10\n🔒 X/10\n🔒 -"
+  );
+  // Giving up before any guess still counts as a lock that beat the player.
+  assert.equal(
+    vaultShareText({ week: 3, locks: [{ won: false, lost: true, attempts: 0 }, { won: false, attempts: 0 }, { won: false, attempts: 0 }] }),
+    "Puzzle Padlock vault #3 0/3 locks\n🔒 X/10\n🔒 -\n🔒 -"
+  );
 });

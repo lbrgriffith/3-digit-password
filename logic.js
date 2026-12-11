@@ -79,6 +79,22 @@
     return generateCode(seededRandom(Math.imul(day, 0x9e3779b1) ^ 0x5f3759df));
   }
 
+  // ---- The weekly vault ----
+
+  const VAULT_LENGTHS = [3, 4, 5]; // three locks, opened in this order
+
+  // Weeks run Monday to Sunday in the player's time zone. Week 1 is the
+  // week of 11 December 2026 (a Friday), so day 4 starts week 2.
+  function weekNumber(date = new Date()) {
+    return Math.floor((dayNumber(date) + 3) / 7) + 1;
+  }
+
+  function vaultCodes(week) {
+    return VAULT_LENGTHS.map((length, i) =>
+      generateCode(seededRandom(Math.imul(week * 3 + i, 0x85ebca6b) ^ 0xc2b2ae35), length)
+    );
+  }
+
   // ---- Stats for the daily lock ----
 
   function emptyStats() {
@@ -132,6 +148,17 @@
     return [`Puzzle Padlock #${day} ${result}/${MAX_ATTEMPTS}${hard ? " hard" : ""}`, ...lines].join("\n");
   }
 
+  // One line per lock: guesses used if it was opened, X if it beat the
+  // player, a dash if it was never reached.
+  function vaultShareText({ week, locks }) {
+    const opened = locks.filter((lock) => lock.won).length;
+    const lines = locks.map((lock) => {
+      if (lock.won) return `🔓 ${lock.attempts}/${MAX_ATTEMPTS}`;
+      return lock.lost ? `🔒 X/${MAX_ATTEMPTS}` : "🔒 -";
+    });
+    return [`Puzzle Padlock vault #${week} ${opened}/${locks.length} locks`, ...lines].join("\n");
+  }
+
   function formatTime(ms) {
     const seconds = Math.floor(ms / 1000);
     return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
@@ -146,10 +173,14 @@
     dayNumber,
     msUntilNextDay,
     dailyCode,
+    VAULT_LENGTHS,
+    weekNumber,
+    vaultCodes,
     emptyStats,
     recordResult,
     currentStreak,
     shareText,
+    vaultShareText,
     formatTime,
   };
 

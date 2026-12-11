@@ -5,7 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light dark" />
     <title>Puzzle Padlock: crack the code in 10 tries</title>
-    <link rel="icon" href="ppad.png" />
+    <meta name="theme-color" content="#a9cec5" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#14302f" media="(prefers-color-scheme: dark)" />
+    <link rel="icon" href="icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="icon-180.png" />
+    <link rel="manifest" href="manifest.webmanifest" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -27,6 +31,7 @@
         <div class="segmented" role="group" aria-label="Game">
           <button id="dailyTab" type="button">Daily</button>
           <button id="practiceTab" type="button">Practice</button>
+          <button id="vaultTab" type="button">Vault</button>
         </div>
         <button id="statsButton" class="text-button" type="button">Stats</button>
       </div>
@@ -60,6 +65,7 @@
           </button>
         </div>
         <div id="endActions" class="end-actions" hidden>
+          <button id="nextLockButton" class="primary" type="button">Next lock</button>
           <button id="shareButton" class="primary" type="button">Copy result</button>
           <button id="playAgainButton" class="primary" type="button">Play again</button>
           <textarea id="shareFallback" rows="6" readonly hidden aria-label="Your result, ready to copy"></textarea>
@@ -88,6 +94,13 @@
         </p>
         <ol id="history" class="history-list"></ol>
       </section>
+
+      <footer class="settings">
+        <label class="hard-mode">
+          <input type="checkbox" id="sound" />
+          Sound and vibration
+        </label>
+      </footer>
     </main>
 
     <dialog id="help" aria-labelledby="helpTitle">
@@ -109,6 +122,11 @@
         The daily lock has one 3-digit code a day, the same for everyone, and
         you get one go at it. Practice locks are unlimited and can have 3, 4
         or 5 digits.
+      </p>
+      <p>
+        The vault is three locks in a row, with 3, 4 and 5 digits, the same
+        for everyone each week. Each lock gets 10 guesses. Fail one and the
+        vault stays shut until Monday.
       </p>
       <p>
         Hard mode hides the colours and only tells you how many digits are in

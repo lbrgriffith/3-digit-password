@@ -6,7 +6,13 @@
   const L = window.PadlockLogic;
   const MAX = L.MAX_ATTEMPTS;
 
-  const KEYS = { hard: "padlock.hardMode", stats: "padlock.stats", daily: "padlock.daily" };
+  const KEYS = {
+    hard: "padlock.hardMode",
+    sound: "padlock.sound",
+    stats: "padlock.stats",
+    daily: "padlock.daily",
+    vault: "padlock.vault",
+  };
   const MARK_WORDS = { hit: "in place", near: "elsewhere", miss: "not in the code" };
   const PRACTICE_LENGTHS = [3, 4, 5];
 
@@ -31,11 +37,13 @@
   };
 
   let hardMode = Boolean(store.read(KEYS.hard, false));
+  let soundOn = store.read(KEYS.sound, true) !== false;
   let stats = readStats();
   let practiceLength = 3;
   let mode = "daily";
-  const games = { daily: null, practice: null };
-  const current = () => games[mode];
+  // games.vault is { week, stage, copied, locks: [game, game, game] }.
+  const games = { daily: null, practice: null, vault: null };
+  const current = () => (mode === "vault" ? games.vault.locks[games.vault.stage] : games[mode]);
 
   const $ = (id) => document.getElementById(id);
   let dials = [];
@@ -96,11 +104,8 @@
 
   const isOver = (game) => isWon(game) || game.gaveUp || left(game) <= 0;
 
-  // Today's lock, with any progress saved earlier today put back.
-  function loadDaily() {
-    const day = L.dayNumber();
-    const game = createGame("daily", L.dailyCode(day), { day });
-    const saved = store.read(KEYS.daily, null);
+  // Puts saved progress back into a fresh game, if it has the right shape.
+  function restore(game, saved) {
     const validEntry = (entry) =>
       entry === "hint" ||
       (Array.isArray(entry) &&
@@ -109,7 +114,6 @@
 
     if (
       saved &&
-      saved.day === day &&
       Array.isArray(saved.entries) &&
       saved.entries.length <= MAX &&
       saved.entries.every(validEntry)
@@ -124,15 +128,51 @@
     return game;
   }
 
-  function saveDaily() {
-    const game = games.daily;
-    store.write(KEYS.daily, {
-      day: game.day,
-      entries: game.entries.map((entry) => (entry.hint ? "hint" : entry.guess)),
-      gaveUp: game.gaveUp,
-      hard: game.hard,
-      elapsed: game.elapsed,
-    });
+  const snapshot = (game) => ({
+    entries: game.entries.map((entry) => (entry.hint ? "hint" : entry.guess)),
+    gaveUp: game.gaveUp,
+    hard: game.hard,
+    elapsed: game.elapsed,
+  });
+
+  // Today's lock, with any progress saved earlier today.
+  function loadDaily() {
+    const day = L.dayNumber();
+    const saved = store.read(KEYS.daily, null);
+    return restore(
+      createGame("daily", L.dailyCode(day), { day }),
+      saved && saved.day === day ? saved : null
+    );
+  }
+
+  // This week's three locks. A lock can only be reached once the one before
+  // it is open, so the saved stage is checked against the restored games.
+  function loadVault() {
+    const week = L.weekNumber();
+    const saved = store.read(KEYS.vault, null);
+    const mine = saved && saved.week === week && Array.isArray(saved.locks) ? saved : null;
+    const locks = L.vaultCodes(week).map((code, index) =>
+      restore(createGame("vault", code, { index }), mine ? mine.locks[index] : null)
+    );
+    let stage = 0;
+    while (stage < locks.length - 1 && isWon(locks[stage]) && mine && mine.stage > stage) stage++;
+    return { week, stage, copied: false, locks };
+  }
+
+  const vaultDone = (vault) => {
+    const game = vault.locks[vault.stage];
+    return isOver(game) && (!isWon(game) || vault.stage === vault.locks.length - 1);
+  };
+
+  function save() {
+    if (games.daily) store.write(KEYS.daily, { day: games.daily.day, ...snapshot(games.daily) });
+    if (games.vault) {
+      store.write(KEYS.vault, {
+        week: games.vault.week,
+        stage: games.vault.stage,
+        locks: games.vault.locks.map(snapshot),
+      });
+    }
   }
 
   function newPractice() {
@@ -141,7 +181,7 @@
 
   // Call after anything that changes the current game.
   function commit() {
-    if (mode === "daily") saveDaily();
+    if (mode !== "practice") save();
     render();
   }
 
@@ -156,6 +196,7 @@
     game.started = true;
     commit();
     replay(dials[index], "roll");
+    feedback("tick");
   }
 
   function deleteLast() {
@@ -189,7 +230,12 @@
       game.slots = game.slots.map((digit, i) => (game.locked[i] ? digit : null));
       commit();
     }
-    if (!isWon(game)) replay($("lock"), "shake");
+    if (isWon(game)) {
+      feedback("open");
+    } else {
+      replay($("lock"), "shake");
+      feedback("wrong");
+    }
   }
 
   function useHint() {
@@ -200,6 +246,7 @@
     addEntry(game, "hint");
     commit();
     replay(dials[0], "roll");
+    feedback("tick");
   }
 
   function giveUp() {
@@ -220,12 +267,21 @@
       store.write(KEYS.stats, stats);
     }
     commit();
-    $(game.kind === "daily" ? "shareButton" : "playAgainButton").focus();
+    const next = ["nextLockButton", "shareButton", "playAgainButton"].find((id) => !$(id).hidden);
+    $(next).focus();
+  }
+
+  function nextVaultLock() {
+    const vault = games.vault;
+    if (mode !== "vault" || vaultDone(vault) || !isWon(current())) return;
+    vault.stage++;
+    commit();
   }
 
   function setMode(next) {
     mode = next;
     if (mode === "practice" && !games.practice) newPractice();
+    if (mode === "vault" && !games.vault) games.vault = loadVault();
     $("lock").classList.remove("shake");
     render();
   }
@@ -236,6 +292,13 @@
     render();
   }
 
+  function setSound(on) {
+    soundOn = on;
+    store.write(KEYS.sound, on);
+    if (on) feedback("tick");
+    render();
+  }
+
   function setHardMode(on) {
     hardMode = on;
     store.write(KEYS.hard, on);
@@ -243,18 +306,30 @@
   }
 
   async function copyResult() {
-    const game = games.daily;
-    let text = L.shareText({
-      day: game.day,
-      rows: game.entries.map((entry) => (entry.hint ? "hint" : entry.marks)),
-      won: isWon(game),
-      hard: game.hard === true,
-    });
+    const owner = mode === "vault" ? games.vault : games.daily;
+    let text;
+    if (mode === "vault") {
+      text = L.vaultShareText({
+        week: owner.week,
+        locks: owner.locks.map((lock) => ({
+          won: isWon(lock),
+          lost: isOver(lock) && !isWon(lock),
+          attempts: lock.entries.length,
+        })),
+      });
+    } else {
+      text = L.shareText({
+        day: owner.day,
+        rows: owner.entries.map((entry) => (entry.hint ? "hint" : entry.marks)),
+        won: isWon(owner),
+        hard: owner.hard === true,
+      });
+    }
     if (location.protocol === "https:") text += "\n" + location.origin + location.pathname;
 
     try {
       await navigator.clipboard.writeText(text);
-      game.copied = true;
+      owner.copied = true;
       render();
     } catch {
       // No clipboard access: show the text so it can be copied by hand.
@@ -270,12 +345,18 @@
 
   function messageFor(game) {
     const code = game.code.join("");
+    const shut = game.kind === "vault" ? " The vault stays shut." : "";
     if (isWon(game)) {
       const count = game.entries.filter(isGuess).length;
-      return `Unlocked in ${count} ${count === 1 ? "guess" : "guesses"}${hintUsed(game) ? " and a hint" : ""}.`;
+      const how = `in ${count} ${count === 1 ? "guess" : "guesses"}${hintUsed(game) ? " and a hint" : ""}.`;
+      if (game.kind !== "vault") return `Unlocked ${how}`;
+      const total = games.vault.locks.length;
+      return game.index === total - 1
+        ? `Vault open. Last lock ${how}`
+        : `Lock ${game.index + 1} of ${total} open ${how}`;
     }
-    if (game.gaveUp) return `The code was ${code}.`;
-    if (isOver(game)) return `Out of guesses. The code was ${code}.`;
+    if (game.gaveUp) return `The code was ${code}.${shut}`;
+    if (isOver(game)) return `Out of guesses. The code was ${code}.${shut}`;
     return "";
   }
 
@@ -296,16 +377,21 @@
     const game = current();
     const over = isOver(game);
     const daily = game.kind === "daily";
+    const vault = game.kind === "vault";
+    const finished = vault ? vaultDone(games.vault) : over; // nothing more to play in this mode
     const nextIndex = over ? -1 : game.slots.indexOf(null);
     const remaining = left(game);
 
     $("dailyTab").setAttribute("aria-pressed", String(mode === "daily"));
     $("practiceTab").setAttribute("aria-pressed", String(mode === "practice"));
-    $("modeNote").hidden = !daily;
+    $("vaultTab").setAttribute("aria-pressed", String(mode === "vault"));
+    $("modeNote").hidden = mode === "practice";
     $("modeNote").textContent = daily
       ? `Lock ${game.day}. One code a day, the same for everyone.`
-      : "";
-    $("lengthRow").hidden = daily;
+      : vault
+        ? `Vault ${games.vault.week}, lock ${game.index + 1} of ${games.vault.locks.length}. Three locks a week, each one digit longer.`
+        : "";
+    $("lengthRow").hidden = mode !== "practice";
     document.querySelectorAll("#lengthButtons button").forEach((button) => {
       button.setAttribute("aria-pressed", String(Number(button.textContent) === practiceLength));
     });
@@ -344,22 +430,28 @@
     $("unlockButton").hidden = over;
     $("deleteButton").hidden = over;
     $("endActions").hidden = !over;
-    $("shareButton").hidden = !daily;
-    $("shareButton").textContent = game.copied ? "Copied" : "Copy result";
-    $("playAgainButton").hidden = daily;
-    $("nextLock").hidden = !daily;
-    if (!daily || !over) $("shareFallback").hidden = true;
-    if (daily && over) {
+    const canShare = finished && mode !== "practice";
+    const copied = vault ? games.vault.copied : game.copied;
+    $("nextLockButton").hidden = !(vault && over && !finished);
+    $("shareButton").hidden = !canShare;
+    $("shareButton").textContent = copied ? "Copied" : "Copy result";
+    $("playAgainButton").hidden = mode !== "practice";
+    $("nextLock").hidden = !canShare;
+    if (!canShare) $("shareFallback").hidden = true;
+    if (canShare && daily) {
       const minutes = Math.ceil(L.msUntilNextDay() / 60000);
       $("nextLock").textContent =
         `Next lock in ${Math.floor(minutes / 60)}h ${minutes % 60}m. Practice locks are unlimited.`;
+    } else if (canShare) {
+      $("nextLock").textContent = "A new vault opens every Monday.";
     }
 
-    // An unfinished daily game keeps the hard-mode choice it started with.
-    const fixed = daily && !over && game.hard !== null;
+    // An unfinished daily or vault lock keeps the hard-mode choice it started with.
+    const fixed = mode !== "practice" && !over && game.hard !== null;
     const showCounts = fixed ? game.hard : hardMode;
     $("hardMode").checked = showCounts;
     $("hardMode").disabled = fixed;
+    $("sound").checked = soundOn;
 
     renderHistory(game, showCounts);
   }
@@ -437,6 +529,48 @@
     element.classList.add(className);
   }
 
+  // ---- Sound and vibration ----
+
+  // Sounds are made with Web Audio, so there are no files to load. The audio
+  // context can only start after the player has touched the page.
+  const TONES = {
+    tick: [{ type: "square", from: 1400, to: 900, at: 0, length: 0.03, volume: 0.05 }],
+    wrong: [{ type: "sawtooth", from: 160, to: 90, at: 0, length: 0.22, volume: 0.09 }],
+    open: [
+      { type: "square", from: 500, to: 300, at: 0, length: 0.05, volume: 0.08 },
+      { type: "triangle", from: 660, to: 660, at: 0.09, length: 0.12, volume: 0.12 },
+      { type: "triangle", from: 990, to: 990, at: 0.21, length: 0.3, volume: 0.12 },
+    ],
+  };
+  const BUZZES = { tick: 8, wrong: [40, 50, 40], open: [20, 60, 140] };
+  let audio = null;
+
+  function feedback(name) {
+    if (!soundOn) return;
+    try {
+      if (navigator.vibrate) navigator.vibrate(BUZZES[name]);
+      const AudioContext = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContext) return;
+      audio = audio || new AudioContext();
+      if (audio.state === "suspended") audio.resume();
+      TONES[name].forEach((tone) => {
+        const start = audio.currentTime + tone.at;
+        const oscillator = audio.createOscillator();
+        const gain = audio.createGain();
+        oscillator.type = tone.type;
+        oscillator.frequency.setValueAtTime(tone.from, start);
+        oscillator.frequency.exponentialRampToValueAtTime(tone.to, start + tone.length);
+        gain.gain.setValueAtTime(tone.volume, start);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + tone.length);
+        oscillator.connect(gain).connect(audio.destination);
+        oscillator.start(start);
+        oscillator.stop(start + tone.length);
+      });
+    } catch {
+      // Sound is a nicety; the game carries on without it.
+    }
+  }
+
   // ---- Clock ----
 
   // Counts only time spent with the page visible and a game under way.
@@ -449,12 +583,20 @@
 
   function onVisibilityChange() {
     if (document.visibilityState === "hidden") {
-      saveDaily();
-    } else if (L.dayNumber() !== games.daily.day) {
-      // The page was left open past midnight: bring in the new lock.
-      games.daily = loadDaily();
-      render();
+      save();
+      return;
     }
+    // The page may have been left open past midnight, or past Sunday.
+    let changed = false;
+    if (L.dayNumber() !== games.daily.day) {
+      games.daily = loadDaily();
+      changed = true;
+    }
+    if (games.vault && L.weekNumber() !== games.vault.week) {
+      games.vault = loadVault();
+      changed = true;
+    }
+    if (changed) render();
   }
 
   // ---- Wiring ----
@@ -504,6 +646,9 @@
 
     $("dailyTab").addEventListener("click", () => setMode("daily"));
     $("practiceTab").addEventListener("click", () => setMode("practice"));
+    $("vaultTab").addEventListener("click", () => setMode("vault"));
+    $("nextLockButton").addEventListener("click", nextVaultLock);
+    $("sound").addEventListener("change", (event) => setSound(event.target.checked));
     $("unlockButton").addEventListener("click", submitGuess);
     $("deleteButton").addEventListener("click", deleteLast);
     $("hintButton").addEventListener("click", useHint);
@@ -518,10 +663,16 @@
     $("hardMode").addEventListener("change", (event) => setHardMode(event.target.checked));
     document.addEventListener("keydown", onKeyDown);
     document.addEventListener("visibilitychange", onVisibilityChange);
-    window.addEventListener("pagehide", saveDaily);
+    window.addEventListener("pagehide", save);
     setInterval(tick, 1000);
 
     games.daily = loadDaily();
     render();
+
+    // Offline support. Only on the published site (or with ?sw for testing),
+    // so files are never served stale while developing locally.
+    if ("serviceWorker" in navigator && (location.protocol === "https:" || location.search.includes("sw"))) {
+      navigator.serviceWorker.register("sw.js").catch(() => {});
+    }
   });
 })();
