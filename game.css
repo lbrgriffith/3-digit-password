@@ -135,7 +135,7 @@ h1 {
 
 .segmented button {
   min-width: 2.75rem;
-  padding: 0.35rem 0.9rem;
+  padding: 0.35rem 0.75rem;
   border: 0;
   background: none;
   font-weight: 600;
@@ -505,6 +505,12 @@ h2 {
 
 .tile.miss {
   color: rgba(246, 242, 228, 0.5);
+}
+
+.settings {
+  margin-top: 2rem;
+  padding-top: 1rem;
+  border-top: 2px solid var(--rule);
 }
 
 /* ---- Help dialog ---- */
