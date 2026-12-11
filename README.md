@@ -2,7 +2,7 @@
 
 <img src="./ppad.png" alt="Puzzle Padlock" width="175" style="height: auto;" />
 
-Puzzle Padlock is a small browser game: crack a combination lock in 10 guesses or fewer. There is one daily lock, the same for everyone, a weekly vault of three locks, and unlimited practice locks.
+Puzzle Padlock is a small browser game: crack a combination lock in 10 guesses or fewer. There is one random daily lock, a weekly vault of three locks, and unlimited practice locks.
 
 ## Play
 
@@ -34,9 +34,9 @@ Each digit of a guess is marked:
 
 ## Daily, practice and the vault
 
-- **Daily**: one 3-digit code a day, the same for everyone, changing at your local midnight. You get one go. Progress is saved, so closing the page does not reset it.
+- **Daily**: one random 3-digit code a day, different on every device, changing at your local midnight. You get one go. Progress is saved, so closing the page does not reset it.
 - **Practice**: as many locks as you like, with 3, 4 or 5 digits. Practice games are not counted in your stats.
-- **Vault**: three locks in a row with 3, 4 and 5 digits, the same for everyone each week and new every Monday. Each lock gets 10 guesses. Fail one and the vault stays shut for the week. Vault games are not counted in your stats, but the result can be copied.
+- **Vault**: three locks in a row with 3, 4 and 5 digits, picked at random and new every Monday. Each lock gets 10 guesses. Fail one and the vault stays shut for the week. Vault games are not counted in your stats, but the result can be copied.
 
 When you finish the daily lock, **Copy result** puts a summary on your clipboard that shows the colours of each guess but not the digits:
 
