@@ -1,47 +1,65 @@
-# Puzzle Padlock Game
-<img src="./images/lock.webp" alt="Puzzle Pad" width="175" style="height: auto;" />
-Introduction
-"Puzzle Padlock" is a simple yet engaging web-based game where players try to guess a randomly generated 3-digit password within a limited number of attempts. 
-The game provides feedback on each guess, informing the player about the number of digits that are correct and whether they are in the correct position. 
-It features a hint system that can be used once per game, at the cost of a score penalty.
+# Puzzle Padlock
 
-## Installation
-To set up _Puzzle Padlock_ on your local machine, follow these steps:
+<img src="./ppad.png" alt="Puzzle Padlock" width="175" style="height: auto;" />
 
-1. **Clone the Repository**
-  ```bash
-  git clone https://github.com/yourusername/guess-the-password.git
-  cd guess-the-password
-  ```
-2. **Open the Game**
+Puzzle Padlock is a small browser game: crack a combination lock in 10 guesses or fewer. There is one daily lock, the same for everyone, and unlimited practice locks.
 
-3. Open `index.html` in your preferred web browser to start playing the game.
+## Play
 
-## Usage
-To play the game, enter a three-digit number using the input fields and click on the "Guess" button to submit your guess. The game will provide feedback on how many numbers are correctly placed or correct but in the wrong position.
-You can use the "Hint" button once per game for assistance, but it will reduce your score by 10%.
+```bash
+git clone https://github.com/lbrgriffith/3-digit-password.git
+cd 3-digit-password
+```
 
-## Controls
-- **Input Fields**: Enter your guess here.
-- **Guess Button**: Click to submit your guess.
-- **Hint Button**: Use to reveal any correct digits in their correct positions (one-time use).
+Then open `index.html` in a browser. There is nothing to install or build. It has no dependencies. The page loads two fonts from Google Fonts and falls back to system fonts when offline.
 
-- ## Contributing
-Contributions to Puzzle Padlock are welcome! If you have suggestions for improvements or bug fixes, feel free to:
+## How to play
 
-1. Fork the repository.
-2. Create a new branch (`git checkout -b feature/AmazingFeature`).
-3. Make your changes.
-4. Commit your changes (`git commit -m 'Add some AmazingFeature`).
-5. Push to the branch (`git push origin feature/AmazingFeature`).
-6. Open a pull request.
+- Tap the number pad, or type digits on your keyboard, to fill the dials.
+- Tap a dial to clear it, or press **Delete** (Backspace) to remove the last digit.
+- Press **Unlock** (Enter) to submit the guess. The result appears under Guesses, newest first.
+- Each digit is 0 to 9, and a digit can appear more than once.
 
-Please make sure to update tests as appropriate.
+Each digit of a guess is marked:
+
+| Mark | Meaning |
+| --- | --- |
+| Solid green | Right digit, right place |
+| Amber ring | Right digit, wrong place |
+| Dimmed | Not in the code |
+
+**Hard mode** hides the marks and only tells you how many digits are in place and how many are elsewhere. On the daily lock it is fixed once you make your first guess.
+
+**Hint** reveals the first digit and locks it in place, once per game. It uses one of your 10 guesses.
+
+## Daily and practice
+
+- **Daily**: one 3-digit code a day, the same for everyone, changing at your local midnight. You get one go. Progress is saved, so closing the page does not reset it.
+- **Practice**: as many locks as you like, with 3, 4 or 5 digits. Practice games are not counted in your stats.
+
+When you finish the daily lock, **Copy result** puts a summary on your clipboard that shows the colours of each guess but not the digits:
+
+```
+Puzzle Padlock #12 3/10
+⬛🟨⬛
+💡
+🟩🟩🟩
+```
+
+**Stats** shows games played, how often you unlocked, your current and best streak of daily wins, and how many guesses your wins took. Stats and progress are stored in your browser only; clearing site data resets them.
+
+## Development
+
+The rules (`logic.js`) are separate from the page code (`game.js`) and have tests. They need Node.js 18 or later and no packages:
+
+```bash
+node --test
+```
+
+## Contributing
+
+Suggestions and fixes are welcome: fork the repository, make your change on a branch, run `node --test`, and open a pull request.
 
 ## License
-Distributed under the MIT License. See **LICENSE** for more information.
 
-
-This README provides a clear and concise explanation of your project and how to interact with it. 
-Make sure to replace https://github.com/yourusername/guess-the-password.git with the actual URL 
-of your GitHub repository and adjust any specific details to match your project.
+Distributed under the MIT License. See `LICENSE.txt`.

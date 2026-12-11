@@ -1,182 +1,625 @@
-.guess-input {
-  width: 50px;
-  margin: 5px;
-  text-align: center;
-  font-size: 20px;
-  border: 2px solid lightslategray;
+/* Puzzle Padlock. The page is a painted locker door; the lock is brass and steel. */
+
+:root {
+  --page: #a9cec5;
+  --ink: #12302d;
+  --muted: #35544f;
+  --key: #f3f7f4;
+  --key-edge: #7fa89f;
+  --rule: #7fa89f;
+
+  --brass: #c99a3b;
+  --brass-light: #e6c46e;
+  --brass-dark: #7a5a18;
+  --steel: #b4bec2;
+  --steel-dark: #6c777c;
+  --wheel: #1b1e20;
+  --numeral: #f6f2e4;
+  --tile-edge: #1b1e20;
+
+  --hit: #18793f;
+  --near: #d98a00;
+
+  --display: "Big Shoulders Display", "Arial Narrow", "Helvetica Neue", sans-serif;
+  --body: "Familjen Grotesk", system-ui, sans-serif;
 }
-.input-group,
-.btn-group-vertical {
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #14302f;
+    --ink: #e6f1ed;
+    --muted: #a8c2bc;
+    --key: #24494b;
+    --key-edge: #0b1c1c;
+    --rule: #2f5a5b;
+    --steel: #9aa5a9;
+    --steel-dark: #586368;
+    --tile-edge: #4a5d60;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font-family: var(--body);
+  font-size: 1rem;
+  line-height: 1.45;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: default;
+}
+
+:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+.game {
+  max-width: 24rem;
+  margin: 0 auto;
+  padding: 1.25rem 1.25rem 3rem;
+}
+
+/* ---- Header ---- */
+
+.top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+}
+
+h1 {
+  margin: 0;
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 2.25rem;
+  line-height: 1;
+  letter-spacing: 0.01em;
+}
+
+.text-button {
+  padding: 0.25rem 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.text-button:disabled {
+  color: var(--muted);
+  text-decoration: none;
+  opacity: 0.7;
+}
+
+/* ---- Daily / Practice ---- */
+
+.mode-row,
+.length-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 1rem;
+}
+
+.length-row {
+  justify-content: flex-start;
+  gap: 0.75rem;
+  font-weight: 600;
+}
+
+.segmented {
+  display: inline-flex;
+  border: 2px solid var(--ink);
+  border-radius: 0.6rem;
+  overflow: hidden;
+}
+
+.segmented button {
+  min-width: 2.75rem;
+  padding: 0.35rem 0.9rem;
+  border: 0;
+  background: none;
+  font-weight: 600;
+}
+
+.segmented button[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--page);
+}
+
+.segmented button:focus-visible {
+  outline-offset: -5px;
+  outline-color: currentColor;
+}
+
+.mode-note {
+  margin: 0.6rem 0 0;
+  color: var(--muted);
+}
+
+/* ---- The lock ---- */
+
+/* Room above for the shackle to lift when the lock opens. */
+.lock-area {
+  margin-top: 3.25rem;
+}
+
+.lock {
+  width: 15.5rem;
+  margin: 0 auto;
+}
+
+.shackle {
+  position: relative;
+  width: 9.5rem;
+  height: 7.5rem;
+  margin: 0 auto -2.25rem;
+  border: 1.4rem solid var(--steel);
+  border-bottom: 0;
+  border-radius: 4.75rem 4.75rem 0 0;
+  box-shadow: inset 0 0.35rem 0 var(--steel-dark);
+  transform-origin: calc(100% - 0.7rem) 100%;
+  transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.lock.open .shackle {
+  transform: translateY(-1.6rem) rotate(13deg);
+}
+
+.lock-body {
+  position: relative;
+  padding: 2rem 1.25rem 1.1rem;
+  border-radius: 1.75rem;
+  background: linear-gradient(160deg, var(--brass-light), var(--brass) 45%, #a87c28);
+  box-shadow: inset 0 -0.5rem 0 rgba(0, 0, 0, 0.16), 0 0.6rem 0 rgba(18, 48, 45, 0.28);
+}
+
+.lock[data-length="4"] {
+  width: 18.5rem;
+}
+
+.lock[data-length="5"] {
+  width: 21.5rem;
+}
+
+.lock[data-length="4"] .dial {
+  height: 5.4rem;
+  font-size: 3.7rem;
+}
+
+.lock[data-length="5"] .dial {
+  height: 5rem;
+  font-size: 3.3rem;
+}
+
+.lock.shake .lock-body {
+  animation: shake 0.4s;
+}
+
+@keyframes shake {
+  20% { transform: translateX(-0.5rem); }
+  40% { transform: translateX(0.45rem); }
+  60% { transform: translateX(-0.3rem); }
+  80% { transform: translateX(0.15rem); }
+}
+
+.dials {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 0.6rem;
+}
+
+.dial {
+  position: relative;
+  height: 6rem;
+  padding: 0;
+  overflow: hidden;
+  border: 3px solid var(--brass-dark);
+  border-radius: 0.6rem;
+  /* Darker at the top and bottom so the numeral sits on a curved wheel. */
+  background: linear-gradient(#000 0%, var(--wheel) 28%, #2b3033 50%, var(--wheel) 72%, #000 100%);
+  color: var(--numeral);
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 4.25rem;
+  line-height: 1;
+}
+
+.dial:focus-visible {
+  outline-color: var(--numeral);
+  outline-offset: -6px;
+}
+
+.dial span {
+  display: block;
+}
+
+.dial.roll span {
+  animation: roll 0.16s ease-out;
+}
+
+@keyframes roll {
+  from { transform: translateY(-70%); opacity: 0; }
+}
+
+/* The next dial to be filled shows a cursor bar. */
+.dial.next::after {
+  content: "";
+  position: absolute;
+  left: 28%;
+  right: 28%;
+  bottom: 1.1rem;
+  height: 0.3rem;
+  border-radius: 0.15rem;
+  background: var(--brass-light);
+}
+
+.dial.locked {
+  color: var(--brass-light);
+}
+
+.dial:disabled {
+  opacity: 1;
+}
+
+.rivets {
+  display: flex;
   justify-content: center;
+  gap: 0.4rem;
+  margin-top: 1rem;
 }
-.btn-wide {
+
+.rivet {
+  width: 0.75rem;
+  height: 0.75rem;
+  border: 2px solid var(--brass-dark);
+  border-radius: 50%;
+  background: #f7e7b4;
+}
+
+.rivet.used {
+  background: #5e4513;
+}
+
+.status {
+  display: flex;
+  justify-content: space-between;
+  margin: 1.4rem 0 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.message {
+  min-height: 3.2rem;
+  margin: 0.5rem 0 0;
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 1.6rem;
+  line-height: 1.1;
+  text-align: center;
+}
+
+/* ---- Number pad ---- */
+
+.keypad {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 0.5rem;
+}
+
+.key,
+.primary {
+  min-height: 3.4rem;
+  border: 0;
+  border-radius: 0.7rem;
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 1.75rem;
+  line-height: 1;
+}
+
+.key {
+  background: var(--key);
+  color: var(--ink);
+  box-shadow: 0 0.25rem 0 var(--key-edge);
+}
+
+.primary {
+  padding: 0 1.5rem;
+  background: var(--brass);
+  color: #1b1e20;
+  box-shadow: 0 0.25rem 0 var(--brass-dark);
+}
+
+.key:active:not(:disabled),
+.primary:active:not(:disabled) {
+  transform: translateY(0.2rem);
+  box-shadow: 0 0.05rem 0 var(--key-edge);
+}
+
+.key:disabled,
+.primary:disabled {
+  opacity: 0.45;
+}
+
+.actions {
+  display: grid;
+  grid-template-columns: 2fr 3fr;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.actions .key {
+  font-size: 1.35rem;
+}
+
+.end-actions {
+  margin-top: 0.75rem;
+}
+
+.end-actions .primary,
+.end-actions textarea {
   width: 100%;
 }
-.score-container {
-  position: absolute;
-  top: 10px;
-  right: 20px;
-  font-size: 20px;
-  z-index: 1000;
-  background: #345343;
-  padding: 5px;
-  border-radius: 5px;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+
+.end-actions textarea {
+  margin-top: 0.75rem;
+  padding: 0.6rem;
+  border: 2px solid var(--ink);
+  border-radius: 0.6rem;
+  background: var(--key);
+  color: var(--ink);
+  font: inherit;
+  resize: none;
 }
-#draggableNumbers {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  padding: 10px;
-  max-width: 100%;
-}
-.styled-dropzone {
-  background-color: yellow;
-  color: black;
-}
-.title-banner {
+
+.next-lock {
+  margin: 0.75rem 0 0;
   text-align: center;
-  font-size: 20px;
-  font-weight: bold;
-  color: #fff;
-  background-color: #007bff;
-  padding: 10px;
-  margin-bottom: 10px;
-  border-radius: 5px;
+  color: var(--muted);
 }
-.draggable {
+
+.minor {
   display: flex;
-  justify-content: center;
-  align-items: center;
-  width: 50px;
-  height: 50px;
-  padding: 10px;
-  margin: 5px;
-  border: 3px solid lightslategray;
-  border-radius: 10px;
-  background-color: lightslategray;
-  color: #fff;
-  font-size: 24px;
-  font-weight: bold;
-  cursor: pointer;
-  user-select: none;
+  justify-content: space-between;
+  margin-top: 1rem;
 }
-.dropzone {
-  width: 60px;
-  height: 60px;
-  border: 3px dashed #000;
+
+/* ---- Guess history ---- */
+
+.history {
+  margin-top: 2rem;
+  padding-top: 1rem;
+  border-top: 2px solid var(--rule);
+}
+
+.history-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+h2 {
+  margin: 0;
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 1.5rem;
+  line-height: 1.1;
+}
+
+.hard-mode {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.hard-mode input {
+  width: 1.1rem;
+  height: 1.1rem;
+  accent-color: var(--ink);
+}
+
+.history-empty {
+  margin: 0.75rem 0 0;
+  color: var(--muted);
+}
+
+.history-list {
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.history-list li {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-bottom: 0.5rem;
+}
+
+.history-list .number {
+  width: 1.75rem;
+  color: var(--muted);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.history-list .hint-row {
+  font-weight: 600;
+}
+
+.history-list .counts {
+  margin-left: 0.5rem;
+}
+
+.tile {
   display: inline-flex;
   justify-content: center;
   align-items: center;
-  font-size: 24px;
-  font-weight: bold;
-  background-color: #ff5722;
-  border-radius: 10px;
-  margin: 0;
-  margin-right: 15px;
-  background-color: yellow;
-  color: black;
+  width: 2.5rem;
+  height: 3rem;
+  border: 3px solid var(--tile-edge);
+  border-radius: 0.45rem;
+  background: var(--wheel);
+  color: var(--numeral);
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 1.9rem;
+  line-height: 1;
 }
-.dropzone.disabled {
-  background-color: #ddd;
-  pointer-events: none;
-}
-.score-box {
-  display: flex;
-  justify-content: center;
-  border: 1px solid #fafcfd;
-  padding: 5px;
-  border-radius: 5px;
-  font-weight: bold;
-  margin-top: 5px;
-  margin-bottom: 10px;
-}
-.header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 1rem;
-  background-color: #ff5722;
-  padding: 1rem;
-  color: #ffffff;
-  border: 5px solid #ffffff;
-  border-radius: 10px 10px 0 0;
-}
-.containerf {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-top: 0rem;
-  background-color: #ff5722;
-  padding: 1rem;
-  color: #ffffff;
-  border: 5px solid #ffffff;
-  border-radius: 0 0 10px 10px;
-}
-.header .logo img {
-  width: auto;
-  height: 200px;
-}
-.header .card-title {
-  margin: 0;
-}
-.header .btn {
-  margin-left: 10px;
-}
-body {
-  background-color: lightslategray;
-}
-.containerd {
-  background: #fff;
-  border-radius: 15px;
-  margin-top: 10px;
-  border: 5px solid #ffffff;
-  padding-left: 0;
-  padding-right: 0;
-}
-.game-controls {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  margin-bottom: 20px;
-}
-.dropzones-container {
-  display: flex;
-  justify-content: center;
-  gap: 20px;
-}
-.dropzones {
-  display: flex;
-}
-#guessButton {
-  width: 200px;
-  margin-top: 20px;
-}
-.draggable-container {
-  border: 2px solid #007bff;
-  padding: 10px;
-  border-radius: 10px;
-  margin-bottom: 20px;
-}
-.title-banner {
-  text-align: center;
-  font-size: 20px;
-  font-weight: bold;
-  color: #fff;
-  background-color: #007bff;
-  padding: 10px;
-  border-radius: 5px;
-  margin-bottom: 10px;
-}
-#attemptsLeft {
-  text-align: center;
-  color: #000;
 
-  margin-top: 10px;
-  font-size: 18px;
+/* Each mark differs in shape as well as colour: solid, ringed, dimmed. */
+.tile.hit {
+  border-color: var(--hit);
+  background: var(--hit);
+  color: #fff;
 }
-#attemptsNumber {
-  color: #ff5722;
-  font-weight: bold;
+
+.tile.near {
+  border-color: var(--near);
+  background: var(--numeral);
+  color: var(--wheel);
+}
+
+.tile.miss {
+  color: rgba(246, 242, 228, 0.5);
+}
+
+/* ---- Help dialog ---- */
+
+dialog {
+  width: min(24rem, calc(100vw - 2rem));
+  padding: 1.5rem;
+  border: 3px solid var(--ink);
+  border-radius: 1rem;
+  background: var(--page);
+  color: var(--ink);
+}
+
+dialog::backdrop {
+  background: rgba(10, 28, 27, 0.6);
+}
+
+dialog p {
+  margin: 0.75rem 0 0;
+}
+
+.legend {
+  margin: 1rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.4rem;
+}
+
+dialog form {
+  margin-top: 1.25rem;
+}
+
+h3 {
+  margin: 1.25rem 0 0;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.5rem;
+  margin: 1rem 0 0;
+}
+
+.stat-grid dt {
+  color: var(--muted);
+  font-size: 0.875rem;
+  line-height: 1.2;
+}
+
+.stat-grid dd {
+  margin: 0.15rem 0 0;
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 2.25rem;
+  line-height: 1;
+}
+
+/* Ten cells, one per number of guesses, each with its win count beneath. */
+.distribution {
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+  border: 2px solid var(--rule);
+  border-radius: 0.5rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.distribution li + li {
+  border-left: 2px solid var(--rule);
+}
+
+.distribution .guesses {
+  display: block;
+  border-bottom: 2px solid var(--rule);
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.distribution .wins {
+  display: block;
+  padding: 0.25rem 0;
+  font-weight: 600;
+}
+
+.note {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shackle {
+    transition: none;
+  }
+  .lock.shake .lock-body,
+  .dial.roll span {
+    animation: none;
+  }
 }
