@@ -16,6 +16,15 @@
     return Array.from({ length }, () => Math.floor(random() * 10));
   }
 
+  // True for a code of the given length, such as one read back from storage.
+  function isCode(value, length = CODE_LENGTH) {
+    return (
+      Array.isArray(value) &&
+      value.length === length &&
+      value.every((d) => Number.isInteger(d) && d >= 0 && d <= 9)
+    );
+  }
+
   // Marks each guess digit as "hit" (right digit, right place), "near"
   // (right digit, wrong place) or "miss". A code digit is used at most once:
   // hits are taken first, then nears from whatever code digits remain.
@@ -62,23 +71,6 @@
     return next - date;
   }
 
-  // A small deterministic generator (mulberry32), so one day number always
-  // gives the same code on every device.
-  function seededRandom(seed) {
-    let a = seed >>> 0;
-    return () => {
-      a = (a + 0x6d2b79f5) | 0;
-      let t = Math.imul(a ^ (a >>> 15), 1 | a);
-      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
-  }
-
-  function dailyCode(day) {
-    // Scramble the day first: neighbouring seeds would give related codes.
-    return generateCode(seededRandom(Math.imul(day, 0x9e3779b1) ^ 0x5f3759df));
-  }
-
   // ---- The weekly vault ----
 
   const VAULT_LENGTHS = [3, 4, 5]; // three locks, opened in this order
@@ -89,10 +81,9 @@
     return Math.floor((dayNumber(date) + 3) / 7) + 1;
   }
 
-  function vaultCodes(week) {
-    return VAULT_LENGTHS.map((length, i) =>
-      generateCode(seededRandom(Math.imul(week * 3 + i, 0x85ebca6b) ^ 0xc2b2ae35), length)
-    );
+  // Three fresh codes, one per lock.
+  function vaultCodes(random = Math.random) {
+    return VAULT_LENGTHS.map((length) => generateCode(random, length));
   }
 
   // ---- Stats for the daily lock ----
@@ -168,11 +159,11 @@
     CODE_LENGTH,
     MAX_ATTEMPTS,
     generateCode,
+    isCode,
     markGuess,
     scoreGuess,
     dayNumber,
     msUntilNextDay,
-    dailyCode,
     VAULT_LENGTHS,
     weekNumber,
     vaultCodes,

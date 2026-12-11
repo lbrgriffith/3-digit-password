@@ -106,11 +106,7 @@
 
   // Puts saved progress back into a fresh game, if it has the right shape.
   function restore(game, saved) {
-    const validEntry = (entry) =>
-      entry === "hint" ||
-      (Array.isArray(entry) &&
-        entry.length === game.code.length &&
-        entry.every((d) => Number.isInteger(d) && d >= 0 && d <= 9));
+    const validEntry = (entry) => entry === "hint" || L.isCode(entry, game.code.length);
 
     if (
       saved &&
@@ -129,20 +125,22 @@
   }
 
   const snapshot = (game) => ({
+    code: game.code,
     entries: game.entries.map((entry) => (entry.hint ? "hint" : entry.guess)),
     gaveUp: game.gaveUp,
     hard: game.hard,
     elapsed: game.elapsed,
   });
 
-  // Today's lock, with any progress saved earlier today.
+  // Today's lock. Its code is random on each device and is saved with the
+  // game, so a reload brings back the same lock and any progress on it.
+  // Saved progress without a valid code is dropped: its marks would not
+  // match a new code.
   function loadDaily() {
     const day = L.dayNumber();
     const saved = store.read(KEYS.daily, null);
-    return restore(
-      createGame("daily", L.dailyCode(day), { day }),
-      saved && saved.day === day ? saved : null
-    );
+    const mine = saved && saved.day === day && L.isCode(saved.code) ? saved : null;
+    return restore(createGame("daily", mine ? mine.code : L.generateCode(), { day }), mine);
   }
 
   // This week's three locks. A lock can only be reached once the one before
@@ -150,8 +148,15 @@
   function loadVault() {
     const week = L.weekNumber();
     const saved = store.read(KEYS.vault, null);
-    const mine = saved && saved.week === week && Array.isArray(saved.locks) ? saved : null;
-    const locks = L.vaultCodes(week).map((code, index) =>
+    const mine =
+      saved &&
+      saved.week === week &&
+      Array.isArray(saved.locks) &&
+      L.VAULT_LENGTHS.every((length, i) => saved.locks[i] && L.isCode(saved.locks[i].code, length))
+        ? saved
+        : null;
+    const codes = mine ? mine.locks.map((lock) => lock.code) : L.vaultCodes();
+    const locks = codes.map((code, index) =>
       restore(createGame("vault", code, { index }), mine ? mine.locks[index] : null)
     );
     let stage = 0;
@@ -387,7 +392,7 @@
     $("vaultTab").setAttribute("aria-pressed", String(mode === "vault"));
     $("modeNote").hidden = mode === "practice";
     $("modeNote").textContent = daily
-      ? `Lock ${game.day}. One code a day, the same for everyone.`
+      ? `Lock ${game.day}. One new random code a day.`
       : vault
         ? `Vault ${games.vault.week}, lock ${game.index + 1} of ${games.vault.locks.length}. Three locks a week, each one digit longer.`
         : "";

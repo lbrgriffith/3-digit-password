@@ -20,22 +20,22 @@ There are no runtime dependencies. Two Google Fonts load from a CDN and fall bac
 
 ## Architecture
 
-- `logic.js` holds every rule and never touches the DOM or storage, so all of it is testable: code generation, `markGuess()` (per-digit `"hit"` / `"near"` / `"miss"`), the daily lock (`dayNumber()`, `dailyCode()`), the weekly vault (`weekNumber()`, `vaultCodes()`), stats (`recordResult()`, `currentStreak()`), the share texts and `formatTime()`. It exports through `module.exports` under Node and as `window.PadlockLogic` in the browser. Only this file is tested (`test/logic.test.js`). New rules go here, with tests.
+- `logic.js` holds every rule and never touches the DOM or storage, so all of it is testable: code generation, `markGuess()` (per-digit `"hit"` / `"near"` / `"miss"`), the daily lock (`dayNumber()`), the weekly vault (`weekNumber()`, `vaultCodes()`), stats (`recordResult()`, `currentStreak()`), the share texts and `formatTime()`. It exports through `module.exports` under Node and as `window.PadlockLogic` in the browser. Only this file is tested (`test/logic.test.js`). New rules go here, with tests.
 - `game.js` is the UI, wrapped in one function so nothing is global. **State lives in closure variables, not in the DOM.** Every action changes state and then calls `commit()` (save the daily game, then `render()`) or `render()` alone. Do not read game state back out of elements.
 
 **A game is a code plus a list of entries.** `games.daily`, `games.practice` and `games.vault` exist side by side and `mode` picks which is shown, so switching tabs loses nothing. Always get the game on screen from `current()`: the vault is `{ week, stage, locks: [game, game, game] }` and `current()` returns the lock at `stage`. An entry is `{ guess, marks }` or `{ hint: true }`, and each uses one of the 10 attempts. Whether a game is won, lost or over is always derived from the entries (`isWon()`, `isOver()`, `left()`), never stored.
 
-**The daily lock.** `dayNumber()` counts local calendar days from 11 December 2026 (day 1), and `dailyCode(day)` turns that into a code with a seeded generator, so every device gets the same code with no server. Changing `FIRST_DAY`, the seed scramble or `generateCode()` changes every past and future daily code. The daily lock is always 3 digits; practice can be 3, 4 or 5.
+**The daily lock.** `dayNumber()` counts local calendar days from 11 December 2026 (day 1). The code is drawn with `Math.random` on each device, so two devices get different codes on the same day; it is saved in `padlock.daily` so a reload brings back the same lock. Saved progress without a valid code (`isCode()`) is dropped, because its marks would not match a new code. The daily lock is always 3 digits; practice can be 3, 4 or 5.
 
-**The weekly vault** works the same way from `weekNumber()` (Monday to Sunday), with three locks of 3, 4 and 5 digits. `vaultDone()` says whether there is nothing left to play: a lost lock, or the last lock opened. A won lock that is not the last shows "Next lock" instead of the share button. The vault has no stats.
+**The weekly vault** works the same way from `weekNumber()` (Monday to Sunday), with three random locks of 3, 4 and 5 digits from `vaultCodes()`, each saved with its code in `padlock.vault`. `vaultDone()` says whether there is nothing left to play: a lost lock, or the last lock opened. A won lock that is not the last shows "Next lock" instead of the share button. The vault has no stats.
 
 **Storage** (`localStorage`, all optional, all validated on read):
 
 | Key | Holds |
 | --- | --- |
-| `padlock.daily` | Today's entries, elapsed time, hard-mode choice. Ignored if its `day` is not today. |
+| `padlock.daily` | Today's code, entries, elapsed time, hard-mode choice. Ignored if its `day` is not today. |
 | `padlock.stats` | Played, wins, streaks, win distribution. Written once per day by `finish()`. |
-| `padlock.vault` | This week's stage and each lock's entries. Ignored if its `week` is not this week. |
+| `padlock.vault` | This week's stage and each lock's code and entries. Ignored if its `week` is not this week. |
 | `padlock.hardMode` | The Hard mode checkbox. |
 | `padlock.sound` | The Sound and vibration checkbox (on unless set to `false`). |
 
@@ -51,4 +51,4 @@ There are no runtime dependencies. Two Google Fonts load from a CDN and fall bac
 
 ## Checking UI changes
 
-There are no UI tests, and the Claude in Chrome extension may not be connected. Headless Chrome works for a scripted check: serve a copy of the site with a test script added, drive it with `KeyboardEvent`s on `document` and `.click()` on buttons, and read the result with `--dump-dom`, or look at it with `--screenshot`. Stub `Math.random` before `logic.js` loads to fix practice codes; read the daily code from `PadlockLogic.dailyCode(PadlockLogic.dayNumber())`. Runs that share a `--user-data-dir` share `localStorage`, which is how to test reloads; clear it for a fresh start. A test script that navigates the page makes `--dump-dom` hang. The service worker does not run under `--virtual-time-budget`; to test offline play, start Chrome with `--remote-debugging-port`, drive it over the DevTools protocol from Node (global `fetch` and `WebSocket`), and use `Network.emulateNetworkConditions` with `offline: true` before a reload. Headless Chrome needs `--user-data-dir` pointed at a writable folder, and `--blink-settings=preferredColorScheme=0` gives dark mode.
+There are no UI tests, and the Claude in Chrome extension may not be connected. Headless Chrome works for a scripted check: serve a copy of the site with a test script added, drive it with `KeyboardEvent`s on `document` and `.click()` on buttons, and read the result with `--dump-dom`, or look at it with `--screenshot`. Stub `Math.random` before `logic.js` loads to fix practice codes; stub it the same way to fix the daily and vault codes, or read them from `localStorage` after the first key press. Runs that share a `--user-data-dir` share `localStorage`, which is how to test reloads; clear it for a fresh start. A test script that navigates the page makes `--dump-dom` hang. The service worker does not run under `--virtual-time-budget`; to test offline play, start Chrome with `--remote-debugging-port`, drive it over the DevTools protocol from Node (global `fetch` and `WebSocket`), and use `Network.emulateNetworkConditions` with `offline: true` before a reload. Headless Chrome needs `--user-data-dir` pointed at a writable folder, and `--blink-settings=preferredColorScheme=0` gives dark mode.

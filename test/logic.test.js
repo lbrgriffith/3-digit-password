@@ -7,7 +7,7 @@ const {
   scoreGuess,
   dayNumber,
   msUntilNextDay,
-  dailyCode,
+  isCode,
   emptyStats,
   recordResult,
   currentStreak,
@@ -105,24 +105,16 @@ test("msUntilNextDay is the time left to local midnight", () => {
   assert.equal(msUntilNextDay(new Date(2026, 11, 31, 23, 59, 0)), 60 * 1000);
 });
 
-test("dailyCode is the same every time for a day, and three digits", () => {
-  for (let day = 1; day <= 400; day++) {
-    const code = dailyCode(day);
-    assert.deepEqual(code, dailyCode(day));
-    assert.equal(code.length, 3);
-    code.forEach((d) => assert.ok(Number.isInteger(d) && d >= 0 && d <= 9));
-  }
-});
-
-test("dailyCode varies from day to day and uses every digit", () => {
-  const codes = Array.from({ length: 400 }, (_, i) => dailyCode(i + 1).join(""));
-  assert.ok(new Set(codes).size > 300);
-  let repeats = 0;
-  for (let i = 1; i < codes.length; i++) if (codes[i] === codes[i - 1]) repeats++;
-  assert.ok(repeats <= 2);
-  for (let position = 0; position < 3; position++) {
-    assert.equal(new Set(codes.map((c) => c[position])).size, 10);
-  }
+test("isCode accepts only digit arrays of the right length", () => {
+  assert.ok(isCode([0, 9, 4]));
+  assert.ok(isCode([1, 2, 3, 4, 5], 5));
+  assert.ok(!isCode([1, 2]));
+  assert.ok(!isCode([1, 2, 3], 4));
+  assert.ok(!isCode([1, 2, 10]));
+  assert.ok(!isCode([1, 2, 1.5]));
+  assert.ok(!isCode(["1", "2", "3"]));
+  assert.ok(!isCode("123"));
+  assert.ok(!isCode(null));
 });
 
 test("recordResult counts wins, the distribution and a running streak", () => {
@@ -195,19 +187,17 @@ test("weekNumber changes on Monday", () => {
   assert.equal(weekNumber(new Date(2026, 11, 21, 12)), 3);
 });
 
-test("vaultCodes gives the same three locks all week, 3 to 5 digits", () => {
+test("vaultCodes gives three random locks, 3 to 5 digits", () => {
   assert.deepEqual(VAULT_LENGTHS, [3, 4, 5]);
-  for (let week = 1; week <= 60; week++) {
-    const codes = vaultCodes(week);
-    assert.deepEqual(codes, vaultCodes(week));
-    assert.deepEqual(codes.map((code) => code.length), [3, 4, 5]);
-    codes.flat().forEach((d) => assert.ok(Number.isInteger(d) && d >= 0 && d <= 9));
-  }
+  const codes = vaultCodes();
+  assert.deepEqual(codes.map((code) => code.length), [3, 4, 5]);
+  codes.forEach((code, i) => assert.ok(isCode(code, VAULT_LENGTHS[i])));
+  assert.deepEqual(vaultCodes(() => 0.999), [[9, 9, 9], [9, 9, 9, 9], [9, 9, 9, 9, 9]]);
 });
 
-test("vaultCodes differ between weeks", () => {
-  const seen = new Set(Array.from({ length: 60 }, (_, i) => vaultCodes(i + 1).map((c) => c.join("")).join("-")));
-  assert.equal(seen.size, 60);
+test("codes are not a fixed list: two sets of draws differ", () => {
+  const draw = () => Array.from({ length: 50 }, () => generateCode().join("")).join("-");
+  assert.notEqual(draw(), draw());
 });
 
 test("vaultShareText shows each lock without digits from the codes", () => {
