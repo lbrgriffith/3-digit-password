@@ -1,7 +1,7 @@
 // Service worker: makes the game work offline once it has been opened.
 // Files are answered from the cache straight away and refreshed in the
 // background, so a change to the site shows up on the second visit after it.
-const CACHE = "padlock-v1";
+const CACHE = "padlock-v2";
 const SHELL = [
   "./",
   "index.html",
@@ -13,6 +13,8 @@ const SHELL = [
   "icon-180.png",
   "icon-192.png",
   "icon-512.png",
+  "fonts/big-shoulders-display.woff2",
+  "fonts/familjen-grotesk.woff2",
 ];
 
 self.addEventListener("install", (event) => {
@@ -32,13 +34,14 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
+  // Only this site's own files are cached; anything else goes to the network untouched.
+  if (new URL(event.request.url).origin !== self.location.origin) return;
   event.respondWith(
     caches.open(CACHE).then(async (cache) => {
       const cached = await cache.match(event.request, { ignoreSearch: true });
       const fresh = fetch(event.request)
         .then((response) => {
-          // Fonts come from another site and arrive as opaque responses (status 0).
-          if (response.ok || response.type === "opaque") cache.put(event.request, response.clone());
+          if (response.ok) cache.put(event.request, response.clone());
           return response;
         })
         .catch(() => cached);
