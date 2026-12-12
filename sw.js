@@ -1,10 +1,11 @@
 // Service worker: makes the game work offline once it has been opened.
 // Files are answered from the cache straight away and refreshed in the
 // background, so a change to the site shows up on the second visit after it.
-const CACHE = "padlock-v2";
+const CACHE = "padlock-v3";
 const SHELL = [
   "./",
   "index.html",
+  "privacy.html",
   "game.css",
   "game.js",
   "logic.js",

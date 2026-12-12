@@ -18,6 +18,8 @@ The game also runs by opening `index.html` directly from disk. Keep it that way:
 
 There are no runtime dependencies and the page makes no requests to other sites: the two fonts are self-hosted in `fonts/` (latin subset, SIL Open Font License, licence texts alongside). Keep it that way; `_headers` sets a Content-Security-Policy of `default-src 'self'` on Cloudflare Pages, so anything loaded from elsewhere, and any inline script or style, is blocked there.
 
+**Privacy pages.** `privacy.html` is the privacy policy (Bermuda, PIPA 2016), linked from the footer and from the notice bar in `index.html`. Until the bar is dismissed (`noticeOpen` in `game.js`), `<main>` is `inert` and key presses are ignored, so the game cannot be played. The policy lists every `localStorage` key and says there are no cookies, analytics or third-party requests: if any of that changes, change the policy and its "Last updated" date in the same commit. The version in the footer of `index.html` is typed by hand; bump it with each release.
+
 ## Architecture
 
 - `logic.js` holds every rule and never touches the DOM or storage, so all of it is testable: code generation, `markGuess()` (per-digit `"hit"` / `"near"` / `"miss"`), the daily lock (`dayNumber()`), the weekly vault (`weekNumber()`, `vaultCodes()`), stats (`recordResult()`, `currentStreak()`), the share texts and `formatTime()`. It exports through `module.exports` under Node and as `window.PadlockLogic` in the browser. Only this file is tested (`test/logic.test.js`). New rules go here, with tests.
@@ -36,12 +38,15 @@ There are no runtime dependencies and the page makes no requests to other sites:
 | `padlock.daily` | Today's code, entries, elapsed time, hard-mode choice. Ignored if its `day` is not today. |
 | `padlock.stats` | Played, wins, streaks, win distribution. Written once per day by `finish()`. |
 | `padlock.vault` | This week's stage and each lock's code and entries. Ignored if its `week` is not this week. |
-| `padlock.hardMode` | The Hard mode checkbox. |
-| `padlock.sound` | The Sound and vibration checkbox (on unless set to `false`). |
+| `padlock.hardMode` | The Hard mode switch. |
+| `padlock.sound` | The Sound and vibration switch (on unless set to `false`). |
+| `padlock.notice` | `true` once the privacy notice has been acknowledged. |
 
 **Hard mode** switches history rows between coloured tiles and counts. Rows are rendered from stored marks, so it needs no replay. A daily or vault lock records the setting at its first entry (`game.hard`) and the checkbox is disabled until that game ends, so the shared result can say "hard" truthfully.
 
 **The clock** adds a second per tick only while the page is visible and the current game is under way; it is saved with the daily and vault games.
+
+**Confetti** on a win is drawn by `confetti()` on a temporary full-window canvas (no library, no files) and is skipped under `prefers-reduced-motion`.
 
 **Sound** is synthesised with Web Audio in `feedback()` (`tick`, `wrong`, `open`), with matching vibration patterns; there are no audio files. It is wrapped in `try` so a browser without audio still plays.
 
