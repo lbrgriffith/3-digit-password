@@ -4,6 +4,8 @@
 
 Puzzle Padlock is a small browser game: crack a combination lock in 10 guesses or fewer. There is one random daily lock, a weekly vault of three locks, and unlimited practice locks.
 
+**Play it now: [puzzle-padlock.pages.dev](https://puzzle-padlock.pages.dev)**
+
 This is **version 2**, a complete rewrite of the 2023 original.
 
 ## What's new in version 2
@@ -21,6 +23,8 @@ This is **version 2**, a complete rewrite of the 2023 original.
 Version 1 is still in the history, at commit `7a1af5d`.
 
 ## Play
+
+The game is live at [puzzle-padlock.pages.dev](https://puzzle-padlock.pages.dev). To run your own copy instead:
 
 ```bash
 git clone https://github.com/lbrgriffith/3-digit-password.git
@@ -68,7 +72,7 @@ Puzzle Padlock #12 3/10
 ## Sound, offline play and installing
 
 - **Sound and vibration** can be switched off with the checkbox at the bottom of the page.
-- When the game is served over HTTPS it keeps working offline after the first visit, and your browser can install it as an app (for example "Add to Home Screen" on a phone). Neither applies when you open `index.html` straight from disk.
+- On the live site, or any copy served over HTTPS, the game keeps working offline after the first visit, and your browser can install it as an app (for example "Add to Home Screen" on a phone). Neither applies when you open `index.html` straight from disk.
 
 ## Privacy and security
 
@@ -83,6 +87,8 @@ To report a security problem, open an issue on GitHub.
 ## Hosting
 
 The game is a folder of static files, so any static host works: there is no build command, and the folder to publish is the repository root. It must be served over HTTPS for offline play and installing to work.
+
+The live site runs on Cloudflare Pages, which publishes the `main` branch on every push.
 
 `_headers` sets a Content-Security-Policy (`default-src 'self'`) and other security headers, and stops the service worker from being cached. Cloudflare Pages and Netlify read that file; on another host, set the same headers in its own configuration.
 
