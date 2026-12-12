@@ -71,7 +71,7 @@ Puzzle Padlock #12 3/10
 
 ## Sound, offline play and installing
 
-- **Sound and vibration** can be switched off with the checkbox at the bottom of the page.
+- **Sound and vibration** can be switched off with the switch at the bottom of the page.
 - On the live site, or any copy served over HTTPS, the game keeps working offline after the first visit, and your browser can install it as an app (for example "Add to Home Screen" on a phone). Neither applies when you open `index.html` straight from disk.
 
 ## Privacy and security
@@ -82,7 +82,7 @@ Puzzle Padlock #12 3/10
 - **The codes are not secret.** Each code is picked at random in your browser and kept in `localStorage` with your progress, so anyone using your browser can read it there. This is a puzzle, not a security product.
 - Whoever hosts the game sees what any web host sees (IP address and browser type in its request logs).
 
-To report a security problem, open an issue on GitHub.
+The full [privacy policy](https://puzzle-padlock.pages.dev/privacy.html) is on the site and in `privacy.html`. To report a security problem, open an issue on GitHub.
 
 ## Hosting
 

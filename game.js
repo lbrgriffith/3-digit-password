@@ -12,6 +12,7 @@
     stats: "padlock.stats",
     daily: "padlock.daily",
     vault: "padlock.vault",
+    notice: "padlock.notice",
   };
   const MARK_WORDS = { hit: "in place", near: "elsewhere", miss: "not in the code" };
   const PRACTICE_LENGTHS = [3, 4, 5];
@@ -41,6 +42,8 @@
   let stats = readStats();
   let practiceLength = 3;
   let mode = "daily";
+  // The privacy notice must be dismissed once before the game can be played.
+  let noticeOpen = store.read(KEYS.notice, false) !== true;
   // games.vault is { week, stage, copied, locks: [game, game, game] }.
   const games = { daily: null, practice: null, vault: null };
   const current = () => (mode === "vault" ? games.vault.locks[games.vault.stage] : games[mode]);
@@ -237,6 +240,7 @@
     }
     if (isWon(game)) {
       feedback("open");
+      confetti();
     } else {
       replay($("lock"), "shake");
       feedback("wrong");
@@ -289,6 +293,13 @@
     if (mode === "vault" && !games.vault) games.vault = loadVault();
     $("lock").classList.remove("shake");
     render();
+  }
+
+  // From a finished daily lock or vault: straight into a practice lock that
+  // can be played, not one that was finished earlier.
+  function playPractice() {
+    if (games.practice && isOver(games.practice)) newPractice();
+    setMode("practice");
   }
 
   function setPracticeLength(length) {
@@ -442,11 +453,12 @@
     $("shareButton").textContent = copied ? "Copied" : "Copy result";
     $("playAgainButton").hidden = mode !== "practice";
     $("nextLock").hidden = !canShare;
+    $("practiceButton").hidden = !canShare;
     if (!canShare) $("shareFallback").hidden = true;
     if (canShare && daily) {
       const minutes = Math.ceil(L.msUntilNextDay() / 60000);
       $("nextLock").textContent =
-        `Next lock in ${Math.floor(minutes / 60)}h ${minutes % 60}m. Practice locks are unlimited.`;
+        `One daily lock a day. Next lock in ${Math.floor(minutes / 60)}h ${minutes % 60}m.`;
     } else if (canShare) {
       $("nextLock").textContent = "A new vault opens every Monday.";
     }
@@ -527,11 +539,102 @@
     $("stats").showModal();
   }
 
+  // While the notice is open the game is inert: no clicks, no focus, no keys.
+  function showNotice() {
+    $("notice").hidden = !noticeOpen;
+    $("game").inert = noticeOpen;
+    if (noticeOpen) $("noticeButton").focus();
+  }
+
+  function dismissNotice() {
+    noticeOpen = false;
+    store.write(KEYS.notice, true);
+    showNotice();
+  }
+
   // Restarts a one-shot CSS animation by removing and re-adding its class.
   function replay(element, className) {
     element.classList.remove(className);
     void element.offsetWidth;
     element.classList.add(className);
+  }
+
+  // ---- Confetti ----
+
+  // A burst of paper from above the lock when it opens, drawn on a canvas
+  // that covers the window and is removed when the last piece has fallen.
+  // Skipped when the player has asked for reduced motion.
+  const CONFETTI_COLOURS = ["#d9a441", "#18793f", "#d98a00", "#f3f7f4", "#9aa5a9", "#c8452f"];
+  let confettiCanvas = null;
+
+  function confetti() {
+    try {
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      if (confettiCanvas) confettiCanvas.remove();
+      const canvas = document.createElement("canvas");
+      canvas.className = "confetti";
+      canvas.setAttribute("aria-hidden", "true");
+      const scale = window.devicePixelRatio || 1;
+      const width = window.innerWidth;
+      const height = window.innerHeight;
+      canvas.width = width * scale;
+      canvas.height = height * scale;
+      document.body.append(canvas);
+      confettiCanvas = canvas;
+      const context = canvas.getContext("2d");
+      context.scale(scale, scale);
+
+      const lock = $("lock").getBoundingClientRect();
+      const originX = lock.left + lock.width / 2;
+      const originY = Math.max(lock.top, 0);
+      const pieces = Array.from({ length: 140 }, () => {
+        const angle = -Math.PI / 2 + (Math.random() - 0.5) * 2.4; // mostly upwards
+        const speed = 5 + Math.random() * 9;
+        return {
+          x: originX,
+          y: originY,
+          dx: Math.cos(angle) * speed,
+          dy: Math.sin(angle) * speed,
+          size: 6 + Math.random() * 6,
+          spin: Math.random() * Math.PI,
+          spinSpeed: (Math.random() - 0.5) * 0.4,
+          colour: CONFETTI_COLOURS[Math.floor(Math.random() * CONFETTI_COLOURS.length)],
+        };
+      });
+
+      let last = null;
+      function frame(now) {
+        if (confettiCanvas !== canvas) return; // replaced by a newer burst
+        const step = last === null ? 1 : Math.min((now - last) / 16.7, 3);
+        last = now;
+        context.clearRect(0, 0, width, height);
+        let visible = false;
+        pieces.forEach((piece) => {
+          piece.dy += 0.28 * step; // gravity
+          piece.dx *= 0.99;
+          piece.x += piece.dx * step;
+          piece.y += piece.dy * step;
+          piece.spin += piece.spinSpeed * step;
+          if (piece.y < height + 20) visible = true;
+          context.save();
+          context.translate(piece.x, piece.y);
+          context.rotate(piece.spin);
+          context.fillStyle = piece.colour;
+          // Squashing the height makes the piece look as if it is tumbling.
+          context.fillRect(-piece.size / 2, -piece.size / 4, piece.size, (piece.size / 2) * Math.cos(piece.spin * 2));
+          context.restore();
+        });
+        if (visible) {
+          requestAnimationFrame(frame);
+        } else {
+          canvas.remove();
+          confettiCanvas = null;
+        }
+      }
+      requestAnimationFrame(frame);
+    } catch {
+      // Decoration only; the game carries on without it.
+    }
   }
 
   // ---- Sound and vibration ----
@@ -581,7 +684,7 @@
   // Counts only time spent with the page visible and a game under way.
   function tick() {
     const game = current();
-    if (!game.started || isOver(game) || document.visibilityState !== "visible") return;
+    if (noticeOpen || !game.started || isOver(game) || document.visibilityState !== "visible") return;
     game.elapsed += 1000;
     $("time").textContent = L.formatTime(game.elapsed);
   }
@@ -608,7 +711,7 @@
 
   function onKeyDown(event) {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
-    if (document.querySelector("dialog[open]")) return;
+    if (noticeOpen || document.querySelector("dialog[open]")) return;
     const game = current();
 
     if (/^[0-9]$/.test(event.key)) {
@@ -653,6 +756,7 @@
     $("practiceTab").addEventListener("click", () => setMode("practice"));
     $("vaultTab").addEventListener("click", () => setMode("vault"));
     $("nextLockButton").addEventListener("click", nextVaultLock);
+    $("practiceButton").addEventListener("click", playPractice);
     $("sound").addEventListener("change", (event) => setSound(event.target.checked));
     $("unlockButton").addEventListener("click", submitGuess);
     $("deleteButton").addEventListener("click", deleteLast);
@@ -666,13 +770,27 @@
     $("helpButton").addEventListener("click", () => $("help").showModal());
     $("statsButton").addEventListener("click", showStats);
     $("hardMode").addEventListener("change", (event) => setHardMode(event.target.checked));
+
     document.addEventListener("keydown", onKeyDown);
     document.addEventListener("visibilitychange", onVisibilityChange);
     window.addEventListener("pagehide", save);
     setInterval(tick, 1000);
 
+    $("noticeButton").addEventListener("click", dismissNotice);
+    // Belt and braces for browsers without inert: swallow clicks on the game.
+    $("game").addEventListener(
+      "click",
+      (event) => {
+        if (!noticeOpen) return;
+        event.stopPropagation();
+        event.preventDefault();
+      },
+      true
+    );
+
     games.daily = loadDaily();
     render();
+    showNotice();
 
     // Offline support. Only on the published site (or with ?sw for testing),
     // so files are never served stale while developing locally.
