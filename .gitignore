@@ -1,0 +1,5 @@
+# Local tool output and private notes: never part of the game.
+knowledge/
+.impeccable/
+.claude/settings.local.json
+.DS_Store

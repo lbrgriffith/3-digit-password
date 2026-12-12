@@ -16,7 +16,7 @@ python3 -m http.server 8000              # optional: serve the game at http://lo
 
 The game also runs by opening `index.html` directly from disk. Keep it that way: scripts are classic `<script>` tags, not ES modules, because module scripts do not load from `file://`.
 
-There are no runtime dependencies. Two Google Fonts load from a CDN and fall back to system fonts.
+There are no runtime dependencies and the page makes no requests to other sites: the two fonts are self-hosted in `fonts/` (latin subset, SIL Open Font License, licence texts alongside). Keep it that way; `_headers` sets a Content-Security-Policy of `default-src 'self'` on Cloudflare Pages, so anything loaded from elsewhere, and any inline script or style, is blocked there.
 
 ## Architecture
 

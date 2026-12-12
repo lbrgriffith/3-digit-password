@@ -4,6 +4,22 @@
 
 Puzzle Padlock is a small browser game: crack a combination lock in 10 guesses or fewer. There is one random daily lock, a weekly vault of three locks, and unlimited practice locks.
 
+This is **version 2**, a complete rewrite of the 2023 original.
+
+## What's new in version 2
+
+| | Version 1 (2023) | Version 2 |
+| --- | --- | --- |
+| Games | One random 3-digit code per page load | A daily lock, a weekly vault of three locks, and practice locks of 3, 4 or 5 digits |
+| Feedback | Counts of digits in place and elsewhere | A mark on every digit, with the counts kept as Hard mode |
+| Input | Drag-and-drop number tiles | Number pad and keyboard |
+| Progress | Lost on reload | The daily lock, the vault, stats and streaks are saved in the browser |
+| Sharing | None | A spoiler-free result to copy |
+| Offline | No | Works offline and can be installed as an app |
+| Code | Bootstrap and Hammer.js from CDNs, no tests | No dependencies, no requests to other sites, rules covered by tests |
+
+Version 1 is still in the history, at commit `7a1af5d`.
+
 ## Play
 
 ```bash
@@ -11,7 +27,7 @@ git clone https://github.com/lbrgriffith/3-digit-password.git
 cd 3-digit-password
 ```
 
-Then open `index.html` in a browser. There is nothing to install or build. It has no dependencies. The page loads two fonts from Google Fonts and falls back to system fonts when offline.
+Then open `index.html` in a browser. There is nothing to install or build, and it has no dependencies.
 
 ## How to play
 
@@ -52,7 +68,23 @@ Puzzle Padlock #12 3/10
 ## Sound, offline play and installing
 
 - **Sound and vibration** can be switched off with the checkbox at the bottom of the page.
-- On the published site the game keeps working offline after the first visit, and your browser can install it as an app (for example "Add to Home Screen" on a phone). Neither applies when you open `index.html` straight from disk.
+- When the game is served over HTTPS it keeps working offline after the first visit, and your browser can install it as an app (for example "Add to Home Screen" on a phone). Neither applies when you open `index.html` straight from disk.
+
+## Privacy and security
+
+- **No accounts, cookies, analytics or ads.** The page loads nothing from any other site: the scripts, styles, icons and both fonts are files in this repository.
+- **Your progress stays on your device.** The daily lock, the vault, stats and the two settings are kept in your browser's `localStorage` and are never sent anywhere. Clearing site data removes them.
+- **Copy result only writes to the clipboard**, and only when you press the button. The game never reads it.
+- **The codes are not secret.** Each code is picked at random in your browser and kept in `localStorage` with your progress, so anyone using your browser can read it there. This is a puzzle, not a security product.
+- Whoever hosts the game sees what any web host sees (IP address and browser type in its request logs).
+
+To report a security problem, open an issue on GitHub.
+
+## Hosting
+
+The game is a folder of static files, so any static host works: there is no build command, and the folder to publish is the repository root. It must be served over HTTPS for offline play and installing to work.
+
+`_headers` sets a Content-Security-Policy (`default-src 'self'`) and other security headers, and stops the service worker from being cached. Cloudflare Pages and Netlify read that file; on another host, set the same headers in its own configuration.
 
 ## Development
 
@@ -64,8 +96,10 @@ node --test
 
 ## Contributing
 
-Suggestions and fixes are welcome: fork the repository, make your change on a branch, run `node --test`, and open a pull request.
+Suggestions and fixes are welcome: fork the repository, make your change on a branch, run `node --test`, and open a pull request. Please keep the game free of dependencies and of requests to other sites.
 
 ## License
 
 Distributed under the MIT License. See `LICENSE.txt`.
+
+The fonts in `fonts/`, Big Shoulders Display and Familjen Grotesk, are under the SIL Open Font License; each licence is next to its font.
